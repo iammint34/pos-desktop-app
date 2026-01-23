@@ -46,11 +46,13 @@ export default function OrdersPage() {
       page,
       limit: 20,
     }),
+    refetchInterval: 30000, // Auto-refresh every 30 seconds
   });
 
   const { data: todaySummary } = useQuery({
     queryKey: ['today-summary'],
     queryFn: () => ordersApi.getTodaySummary(),
+    refetchInterval: 30000, // Auto-refresh every 30 seconds
   });
 
   const orders = data?.data || [];
@@ -74,11 +76,11 @@ export default function OrdersPage() {
           </div>
           <div className="card p-4">
             <p className="text-sm text-gray-500">Total Sales</p>
-            <p className="text-2xl font-bold text-green-600">${Number(todaySummary.totalSales).toFixed(2)}</p>
+            <p className="text-2xl font-bold text-green-600">₱{Number(todaySummary.totalSales).toFixed(2)}</p>
           </div>
           <div className="card p-4">
             <p className="text-sm text-gray-500">Avg. Order Value</p>
-            <p className="text-2xl font-bold text-primary-600">${Number(todaySummary.averageOrderValue).toFixed(2)}</p>
+            <p className="text-2xl font-bold text-primary-600">₱{Number(todaySummary.averageOrderValue).toFixed(2)}</p>
           </div>
           <div className="card p-4">
             <p className="text-sm text-gray-500">Voided Orders</p>
@@ -101,7 +103,10 @@ export default function OrdersPage() {
         </div>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as OrderStatus | '')}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as OrderStatus | '');
+            setPage(1); // Reset to first page when filter changes
+          }}
           className="input-pos flex-[1]"
         >
           <option value="">All Status</option>
@@ -146,7 +151,7 @@ export default function OrdersPage() {
                     <td className="px-4 py-3 text-sm text-gray-500">
                       {order.orderItems?.filter(i => !i.isVoided).length || 0} items
                     </td>
-                    <td className="px-4 py-3 font-medium text-gray-900">${Number(order.grandTotal).toFixed(2)}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900">₱{Number(order.grandTotal).toFixed(2)}</td>
                     <td className="px-4 py-3 text-sm text-gray-500">
                       {new Date(order.createdAt).toLocaleTimeString()}
                     </td>
@@ -299,10 +304,10 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
                   <div>
                     <p className="font-medium">{item.itemName}</p>
                     <p className="text-sm text-gray-500">
-                      ${Number(item.unitPrice).toFixed(2)} x {item.quantity}
+                      ₱{Number(item.unitPrice).toFixed(2)} x {item.quantity}
                     </p>
                   </div>
-                  <p className="font-medium">${Number(item.totalPrice).toFixed(2)}</p>
+                  <p className="font-medium">₱{Number(item.totalPrice).toFixed(2)}</p>
                 </div>
               ))}
             </div>
@@ -312,23 +317,23 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
           <div className="bg-gray-50 rounded-xl p-4 space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Subtotal</span>
-              <span>${Number(order.subtotal).toFixed(2)}</span>
+              <span>₱{Number(order.subtotal).toFixed(2)}</span>
             </div>
             {Number(order.discountTotal) > 0 && (
               <div className="flex justify-between text-sm text-green-600">
                 <span>Discount</span>
-                <span>-${Number(order.discountTotal).toFixed(2)}</span>
+                <span>-₱{Number(order.discountTotal).toFixed(2)}</span>
               </div>
             )}
             {Number(order.taxTotal) > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Tax</span>
-                <span>${Number(order.taxTotal).toFixed(2)}</span>
+                <span>₱{Number(order.taxTotal).toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between font-semibold text-lg border-t pt-2">
               <span>Total</span>
-              <span className="text-primary-600">${Number(order.grandTotal).toFixed(2)}</span>
+              <span className="text-primary-600">₱{Number(order.grandTotal).toFixed(2)}</span>
             </div>
           </div>
 
@@ -345,7 +350,7 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
                         {new Date(payment.processedAt).toLocaleString()}
                       </p>
                     </div>
-                    <p className="font-medium">${Number(payment.amount).toFixed(2)}</p>
+                    <p className="font-medium">₱{Number(payment.amount).toFixed(2)}</p>
                   </div>
                 ))}
               </div>

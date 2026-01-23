@@ -27,8 +27,11 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError) => {
-        if (error.response?.status === 401) {
-          // Token expired or invalid
+        // Don't trigger logout for auth endpoints (login attempts)
+        const isAuthEndpoint = error.config?.url?.startsWith('/auth/login');
+
+        if (error.response?.status === 401 && !isAuthEndpoint) {
+          // Token expired or invalid (but not failed login attempts)
           this.clearToken();
           window.dispatchEvent(new CustomEvent('auth:logout'));
         }
@@ -59,8 +62,11 @@ class ApiClient {
   }
 
   // Generic request methods
-  async get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-    const response = await this.client.get<T>(url, { params });
+  async get<T>(url: string, params?: Record<string, unknown>, config?: { responseType?: 'json' | 'blob' }): Promise<T> {
+    const response = await this.client.get<T>(url, {
+      params,
+      responseType: config?.responseType || 'json',
+    });
     return response.data;
   }
 

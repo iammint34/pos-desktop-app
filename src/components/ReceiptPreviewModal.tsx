@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { X, Printer, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import Receipt from './Receipt';
 import { usePrintReceipt } from '@/hooks/usePrintReceipt';
-import type { Order } from '@/types';
+import type { Order, BirConfig } from '@/types';
 
 interface ReceiptPreviewModalProps {
   order: Order;
@@ -11,6 +11,7 @@ interface ReceiptPreviewModalProps {
   branchName?: string;
   storeAddress?: string;
   cashierName?: string;
+  birConfig?: BirConfig;
 }
 
 const TITLE_BAR_HEIGHT = 40;
@@ -22,6 +23,7 @@ export default function ReceiptPreviewModal({
   branchName,
   storeAddress,
   cashierName,
+  birConfig,
 }: ReceiptPreviewModalProps) {
   const { printReceipt, isPrinting } = usePrintReceipt();
   const [printStatus, setPrintStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -67,6 +69,7 @@ export default function ReceiptPreviewModal({
               branchName={branchName}
               storeAddress={storeAddress}
               cashierName={cashierName}
+              birConfig={birConfig}
             />
           </div>
         </div>

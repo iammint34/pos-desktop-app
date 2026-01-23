@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Plus, Minus, ShoppingBag, Loader2, X } from 'lucide-react';
 import { categoriesApi, ordersApi, itemsApi } from '@/api';
-import { useOrderStore } from '@/store';
+import { useOrderStore, useDeviceStore, useCustomerDisplayStore, useShiftStore } from '@/store';
 import type { Item, Order, OrderType } from '@/types';
 import clsx from 'clsx';
 import PaymentModal from '@/components/PaymentModal';
@@ -17,11 +17,45 @@ const ORDER_TYPES: { value: OrderType; label: string }[] = [
 export default function POSPage() {
   const queryClient = useQueryClient();
   const { currentOrder, setCurrentOrder, openOrders } = useOrderStore();
+  const { deviceConfig } = useDeviceStore();
+  const { settings: displaySettings, isWindowOpen: isDisplayOpen } = useCustomerDisplayStore();
+  const { refreshSummary } = useShiftStore();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showPayment, setShowPayment] = useState(false);
   const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
+
+  // Send order updates to customer display
+  const sendToCustomerDisplay = useCallback(async (order: Order | null, mode?: 'idle' | 'order') => {
+    if (!displaySettings.enabled || !isDisplayOpen) return;
+    if (!window.electronAPI?.display) return;
+
+    try {
+      // Send order update
+      await window.electronAPI.display.sendToCustomerDisplay('customer-display:order-update', {
+        order,
+        storeName: deviceConfig?.storeName || '',
+        branchName: deviceConfig?.branchName || '',
+      });
+
+      // Send mode change if specified
+      if (mode) {
+        await window.electronAPI.display.sendToCustomerDisplay('customer-display:mode-change', mode);
+      }
+    } catch (error) {
+      console.error('Failed to send to customer display:', error);
+    }
+  }, [displaySettings.enabled, isDisplayOpen, deviceConfig]);
+
+  // Update customer display when current order changes
+  useEffect(() => {
+    if (currentOrder) {
+      sendToCustomerDisplay(currentOrder, 'order');
+    } else {
+      sendToCustomerDisplay(null, 'idle');
+    }
+  }, [currentOrder, sendToCustomerDisplay]);
 
   // Fetch categories with items
   const { data: categories = [], isLoading: categoriesLoading, error: categoriesError } = useQuery({
@@ -97,6 +131,7 @@ export default function POSPage() {
     if (currentOrder) {
       const updated = await ordersApi.getById(currentOrder.id);
       setCurrentOrder(updated);
+      // Order will be sent to customer display via the useEffect
     }
   };
 
@@ -242,7 +277,7 @@ export default function POSPage() {
                 <p className="font-medium text-gray-900 line-clamp-2">{item.name}</p>
                 {item.sku && <p className="text-xs text-gray-400 mt-1">{item.sku}</p>}
                 <p className="text-primary-600 font-semibold mt-2">
-                  ${Number(item.price).toFixed(2)}
+                  ₱{Number(item.price).toFixed(2)}
                 </p>
               </button>
             ))}
@@ -322,7 +357,7 @@ export default function POSPage() {
             <div key={item.id} className="flex items-center gap-3 bg-gray-50 rounded-lg p-3">
               <div className="flex-1">
                 <p className="font-medium text-gray-900 text-sm">{item.itemName}</p>
-                <p className="text-primary-600 text-sm">${Number(item.unitPrice).toFixed(2)}</p>
+                <p className="text-primary-600 text-sm">₱{Number(item.unitPrice).toFixed(2)}</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -340,7 +375,7 @@ export default function POSPage() {
                 </button>
               </div>
               <p className="w-20 text-right font-semibold">
-                ${Number(item.totalPrice).toFixed(2)}
+                ₱{Number(item.totalPrice).toFixed(2)}
               </p>
             </div>
           ))}
@@ -352,17 +387,17 @@ export default function POSPage() {
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-gray-500">
                 <span>Subtotal</span>
-                <span>${Number(currentOrder.subtotal).toFixed(2)}</span>
+                <span>₱{Number(currentOrder.subtotal).toFixed(2)}</span>
               </div>
               {Number(currentOrder.discountTotal) > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span>Discount</span>
-                  <span>-${Number(currentOrder.discountTotal).toFixed(2)}</span>
+                  <span>-₱{Number(currentOrder.discountTotal).toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between font-semibold text-lg pt-2 border-t">
                 <span>Total</span>
-                <span className="text-primary-600">${Number(orderTotal).toFixed(2)}</span>
+                <span className="text-primary-600">₱{Number(orderTotal).toFixed(2)}</span>
               </div>
             </div>
 
@@ -371,7 +406,7 @@ export default function POSPage() {
               disabled={activeOrderItems.length === 0}
               className="btn-success w-full text-lg py-4"
             >
-              Pay ${Number(orderTotal).toFixed(2)}
+              Pay ₱{Number(orderTotal).toFixed(2)}
             </button>
           </div>
         )}
@@ -385,7 +420,18 @@ export default function POSPage() {
           onComplete={() => {
             setShowPayment(false);
             setCurrentOrder(null);
+            // Invalidate all relevant queries after sale
             queryClient.invalidateQueries({ queryKey: ['open-orders'] });
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['today-summary'] });
+            queryClient.invalidateQueries({ queryKey: ['x-reading'] });
+            queryClient.invalidateQueries({ queryKey: ['daily-sales'] });
+            queryClient.invalidateQueries({ queryKey: ['transactions'] });
+            queryClient.invalidateQueries({ queryKey: ['sales-by-category'] });
+            queryClient.invalidateQueries({ queryKey: ['sales-by-item'] });
+            queryClient.invalidateQueries({ queryKey: ['sales-by-payment'] });
+            queryClient.invalidateQueries({ queryKey: ['sales-by-hour'] });
+            refreshSummary(); // Update shift summary after sale
           }}
         />
       )}

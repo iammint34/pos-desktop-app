@@ -1,41 +1,134 @@
-import { useEffect, useState, useRef } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { useAuthStore, useDeviceStore } from '@/store';
-import { syncApi } from '@/api';
+import { useEffect, useRef, useState } from 'react';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useAuthStore, useDeviceStore, useShiftStore } from '@/store';
+import { syncApi, deviceApi } from '@/api';
 import Layout from '@/components/Layout';
+import ShiftOpenModal from '@/components/ShiftOpenModal';
 import {
   LoginPage,
   DeviceRegistrationPage,
   POSPage,
   OrdersPage,
   SettingsPage,
+  CustomerDisplayPage,
+  ReportsPage,
 } from '@/pages';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Clock, PlayCircle } from 'lucide-react';
 
 // Account for Windows title bar overlay (40px from Electron config)
 const TITLE_BAR_HEIGHT = 40;
 
+// Component to show when shift is not started
+function ShiftRequiredMessage({ onOpenShift }: { onOpenShift: () => void }) {
+  return (
+    <div className="h-full flex items-center justify-center bg-gray-50">
+      <div className="text-center max-w-md p-8">
+        <div className="w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <Clock className="w-10 h-10 text-yellow-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">No Active Shift</h2>
+        <p className="text-gray-500 mb-6">
+          You need to start a shift before you can access the POS or view orders.
+          Please start your shift to continue.
+        </p>
+        <button
+          onClick={onOpenShift}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors"
+        >
+          <PlayCircle className="w-5 h-5" />
+          Start Shift
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Wrapper component for routes that require an active shift
+function ShiftRequiredRoute({ children, onOpenShift }: { children: React.ReactNode; onOpenShift: () => void }) {
+  const currentShift = useShiftStore((s) => s.currentShift);
+
+  if (!currentShift) {
+    return <ShiftRequiredMessage onOpenShift={onOpenShift} />;
+  }
+
+  return <>{children}</>;
+}
+
 // App content with routing logic
 function AppContent() {
-  const [loading, setLoading] = useState(true);
   const location = useLocation();
+  const [verifyingDevice, setVerifyingDevice] = useState(true);
 
   const isRegistered = useDeviceStore((s) => s.isRegistered);
+  const hasHydrated = useDeviceStore((s) => s._hasHydrated);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const clearDevice = useDeviceStore((s) => s.clear);
 
+  // Verify device registration with backend on startup
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 500);
+    if (!hasHydrated) return;
 
-    return () => clearTimeout(timer);
-  }, []);
+    const verifyDevice = async () => {
+      console.log('[Device Verify] Starting verification, local isRegistered:', isRegistered);
+
+      try {
+        // Always check with backend for registration status
+        console.log('[Device Verify] Checking with backend...');
+        const status = await deviceApi.getStatus();
+        console.log('[Device Verify] Backend response:', status);
+
+        if (status.isRegistered) {
+          // Backend says registered
+          if (!isRegistered) {
+            // Local state is out of sync, restore from backend
+            console.log('[Device Verify] Restoring device config from backend...');
+            try {
+              const config = await deviceApi.getConfig();
+              console.log('[Device Verify] Got config from backend:', config);
+              useDeviceStore.getState().setDeviceConfig(config);
+            } catch (configError) {
+              console.error('[Device Verify] Failed to get config:', configError);
+            }
+          } else {
+            console.log('[Device Verify] Device verified, proceeding to app');
+          }
+        } else {
+          // Backend says not registered
+          if (isRegistered) {
+            console.log('[Device Verify] Backend says not registered, clearing local state');
+            clearDevice();
+            useAuthStore.getState().logout();
+          } else {
+            console.log('[Device Verify] Not registered, showing registration page');
+          }
+        }
+      } catch (error: unknown) {
+        const axiosError = error as { response?: { status?: number } };
+        console.error('[Device Verify] Error:', error);
+
+        if (axiosError?.response?.status === 404) {
+          console.log('[Device Verify] Device not found on backend (404)');
+          if (isRegistered) {
+            clearDevice();
+            useAuthStore.getState().logout();
+          }
+        } else {
+          // Network error - keep current state
+          console.warn('[Device Verify] Could not verify, keeping local state (backend may be down)');
+        }
+      } finally {
+        setVerifyingDevice(false);
+      }
+    };
+
+    verifyDevice();
+  }, [hasHydrated, isRegistered, clearDevice]);
 
   // Logout event listener
   useEffect(() => {
     const handleLogout = () => {
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      window.location.hash = '/login';
     };
 
     window.addEventListener('auth:logout', handleLogout);
@@ -65,6 +158,15 @@ function AppContent() {
         // Update sync status in store
         const status = await syncApi.getStatus();
         useDeviceStore.getState().setSyncStatus(status);
+
+        // Refresh device config to get updated BIR values
+        try {
+          const config = await deviceApi.getConfig();
+          console.log('Auto-sync: Device config refreshed');
+          useDeviceStore.getState().setDeviceConfig(config);
+        } catch (configError) {
+          console.error('Auto-sync: Failed to refresh device config', configError);
+        }
       } catch (error) {
         console.error('Auto-sync: Failed', error);
       }
@@ -85,7 +187,8 @@ function AppContent() {
     };
   }, [isAuthenticated, isRegistered]);
 
-  if (loading) {
+  // Show loading while store is hydrating or verifying device
+  if (!hasHydrated || verifyingDevice) {
     return (
       <div className="h-screen flex items-center justify-center bg-gray-100" style={{ paddingTop: TITLE_BAR_HEIGHT }}>
         <div className="text-center">
@@ -94,6 +197,11 @@ function AppContent() {
         </div>
       </div>
     );
+  }
+
+  // Customer display page is standalone (for secondary monitor)
+  if (location.pathname === '/customer-display') {
+    return <CustomerDisplayPage />;
   }
 
   // Registration page is always accessible
@@ -119,23 +227,57 @@ function AppContent() {
     return <Navigate to="/login" replace />;
   }
 
-  // Authenticated routes
+  // Authenticated routes with shift requirement for POS and Orders
+  return <AuthenticatedRoutes />;
+}
+
+// Separate component for authenticated routes to manage shift modal state
+function AuthenticatedRoutes() {
+  const [showShiftOpen, setShowShiftOpen] = useState(false);
+
+  const handleOpenShift = () => setShowShiftOpen(true);
+  const handleShiftOpened = () => setShowShiftOpen(false);
+
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<POSPage />} />
-        <Route path="/orders" element={<OrdersPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route
+            path="/"
+            element={
+              <ShiftRequiredRoute onOpenShift={handleOpenShift}>
+                <POSPage />
+              </ShiftRequiredRoute>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <ShiftRequiredRoute onOpenShift={handleOpenShift}>
+                <OrdersPage />
+              </ShiftRequiredRoute>
+            }
+          />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      {showShiftOpen && (
+        <ShiftOpenModal
+          onClose={() => setShowShiftOpen(false)}
+          onComplete={handleShiftOpened}
+        />
+      )}
+    </>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <AppContent />
-    </BrowserRouter>
+    </HashRouter>
   );
 }

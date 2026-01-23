@@ -43,8 +43,10 @@ export default function LoginPage() {
       const response = await authApi.login(email, password);
       login(response.user, response.accessToken);
       navigate('/');
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Invalid email or password');
+    } catch (err: any) {
+      // Extract error message from API response or use fallback
+      const message = err?.response?.data?.message || err?.message || 'Invalid email or password';
+      setError(message);
     } finally {
       setLoading(false);
     }

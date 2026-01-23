@@ -26,6 +26,7 @@ interface Payment {
 interface Order {
   id: string;
   orderNumber: string;
+  invoiceNumber?: string;
   orderType: string;
   status: string;
   customerName?: string;
@@ -35,6 +36,7 @@ interface Order {
   taxTotal: number;
   grandTotal: number;
   createdAt: string;
+  closedAt?: string;
   orderItems: OrderItem[];
   discounts: OrderDiscount[];
   payments: Payment[];
@@ -42,6 +44,29 @@ interface Order {
     firstName: string;
     lastName: string;
   };
+  // BIR VAT Breakdown
+  vatableSales?: number;
+  vatAmount?: number;
+  vatExemptSales?: number;
+  zeroRatedSales?: number;
+  // B2B Customer Info
+  customerTin?: string;
+  customerBusinessName?: string;
+  customerBusinessAddress?: string;
+}
+
+interface BirConfig {
+  registeredName: string;
+  registeredAddress: string;
+  vatTin: string;
+  min: string;
+  serialNumber: string;
+  permitNumber: string;
+  ptuNo: string;
+  ptuDateIssued: string;
+  ptuValidUntil: string;
+  accreditationNo: string;
+  isVatRegistered: boolean;
 }
 
 interface ReceiptOptions {
@@ -52,26 +77,29 @@ interface ReceiptOptions {
   storeAddress?: string;
   cashierName?: string;
   isThermal: boolean;
+  birConfig?: BirConfig;
 }
 
 function formatCurrency(amount: number): string {
-  return `$${Number(amount).toFixed(2)}`;
+  return `₱${Number(amount).toFixed(2)}`;
 }
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleDateString('en-US', {
+  return date.toLocaleDateString('en-PH', {
     year: 'numeric',
-    month: 'short',
-    day: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   });
 }
 
 function formatTime(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleTimeString('en-US', {
+  return date.toLocaleTimeString('en-PH', {
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
   });
 }
 
@@ -92,6 +120,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
     storeAddress,
     cashierName,
     isThermal,
+    birConfig,
   } = options;
 
   const widthPx = paperWidth === '58mm' ? 200 : paperWidth === '80mm' ? 280 : 400;
@@ -100,6 +129,8 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
 
   const activeItems = order.orderItems.filter((item) => !item.isVoided);
   const cashPayment = order.payments.find((p) => p.paymentMethod === 'CASH');
+  const hasBirConfig = !!birConfig;
+  const isVatRegistered = birConfig?.isVatRegistered ?? true;
 
   const styles = `
     <style>
@@ -134,6 +165,16 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
       .store-address {
         font-size: ${isThermal ? '10px' : '12px'};
         color: #333;
+        margin-bottom: 4px;
+      }
+      .bir-info {
+        font-size: ${isThermal ? '10px' : '12px'};
+        margin-top: 6px;
+      }
+      .vat-status {
+        font-size: ${isThermal ? '11px' : '13px'};
+        font-weight: bold;
+        margin-top: 4px;
       }
       .order-info {
         margin-bottom: ${isThermal ? '8px' : '12px'};
@@ -146,11 +187,26 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         margin-bottom: 2px;
         font-size: ${isThermal ? '11px' : '13px'};
       }
-      .order-number {
+      .invoice-number {
         font-size: ${isThermal ? '14px' : '16px'};
         font-weight: bold;
         text-align: center;
+        margin-bottom: 4px;
+      }
+      .order-number {
+        font-size: ${isThermal ? '12px' : '14px'};
+        text-align: center;
         margin-bottom: 8px;
+      }
+      .customer-section {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid #ddd;
+      }
+      .section-title {
+        font-size: ${isThermal ? '10px' : '12px'};
+        font-weight: bold;
+        margin-bottom: 4px;
       }
       .items-table {
         width: 100%;
@@ -216,10 +272,31 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         padding-top: ${isThermal ? '4px' : '8px'};
         border-top: 1px solid #000;
       }
+      .vat-breakdown {
+        border-top: 1px dashed #000;
+        padding-top: ${isThermal ? '8px' : '12px'};
+        margin-bottom: ${isThermal ? '8px' : '12px'};
+      }
+      .vat-breakdown-title {
+        font-size: ${isThermal ? '11px' : '13px'};
+        font-weight: bold;
+        margin-bottom: 4px;
+      }
+      .vat-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: ${isThermal ? '10px' : '12px'};
+        margin-bottom: 2px;
+      }
       .payment-info {
         border-top: 1px dashed #000;
         padding-top: ${isThermal ? '8px' : '12px'};
         margin-bottom: ${isThermal ? '8px' : '12px'};
+      }
+      .payment-title {
+        font-size: ${isThermal ? '11px' : '13px'};
+        font-weight: bold;
+        margin-bottom: 4px;
       }
       .payment-row {
         display: flex;
@@ -240,41 +317,80 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         padding-top: ${isThermal ? '8px' : '12px'};
         border-top: 1px dashed #000;
       }
+      .ptu-info {
+        font-size: ${isThermal ? '9px' : '11px'};
+        color: #666;
+        margin-bottom: 8px;
+      }
+      .bir-statement {
+        font-size: ${isThermal ? '10px' : '12px'};
+        font-weight: bold;
+        margin-bottom: 4px;
+      }
+      .system-generated {
+        font-size: ${isThermal ? '9px' : '11px'};
+        color: #666;
+        margin-bottom: 8px;
+      }
       .footer-message {
         font-size: ${isThermal ? '12px' : '14px'};
         font-weight: bold;
         margin-bottom: 4px;
+        padding-top: 8px;
+        border-top: 1px solid #ddd;
       }
       .footer-sub {
         font-size: ${isThermal ? '10px' : '12px'};
         color: #666;
       }
+      @page {
+        size: ${paperWidth === '58mm' ? '58mm' : paperWidth === '80mm' ? '80mm' : 'auto'} auto;
+        margin: 0;
+      }
       @media print {
-        body {
-          width: 100%;
+        html, body {
+          width: ${isThermal ? (paperWidth === '58mm' ? '58mm' : '80mm') : 'auto'};
+          margin: 0;
+          padding: 0;
         }
       }
     </style>
   `;
 
+  // BIR-compliant header
   const headerHtml = `
     <div class="header">
-      <div class="store-name">${escapeHtml(storeName)}</div>
+      <div class="store-name">${escapeHtml(birConfig?.registeredName || storeName)}</div>
       ${branchName ? `<div class="branch-name">${escapeHtml(branchName)}</div>` : ''}
-      ${storeAddress ? `<div class="store-address">${escapeHtml(storeAddress)}</div>` : ''}
+      <div class="store-address">${escapeHtml(birConfig?.registeredAddress || storeAddress || 'Address')}</div>
+      ${hasBirConfig ? `
+        <div class="bir-info">
+          ${birConfig.vatTin ? `<div>VAT REG TIN: ${escapeHtml(birConfig.vatTin)}</div>` : ''}
+          ${birConfig.min ? `<div>MIN: ${escapeHtml(birConfig.min)}</div>` : ''}
+          ${birConfig.serialNumber ? `<div>S/N: ${escapeHtml(birConfig.serialNumber)}</div>` : ''}
+          ${birConfig.permitNumber ? `<div>Permit No.: ${escapeHtml(birConfig.permitNumber)}</div>` : ''}
+        </div>
+      ` : ''}
+      <div class="vat-status">${isVatRegistered ? 'VAT REGISTERED' : 'NON-VAT'}</div>
     </div>
   `;
 
+  const transactionDate = order.closedAt || order.createdAt;
+
+  // Order info with BIR invoice number
   const orderInfoHtml = `
     <div class="order-info">
+      ${order.invoiceNumber ? `
+        <div class="invoice-number">SALES INVOICE: ${escapeHtml(order.invoiceNumber)}</div>
+      ` : ''}
       <div class="order-number">Order #${escapeHtml(order.orderNumber)}</div>
       <div class="order-info-row">
         <span>Date:</span>
-        <span>${formatDate(order.createdAt)}</span>
+        <span>${formatDate(transactionDate)}</span>
       </div>
       <div class="order-info-row">
         <span>Time:</span>
-        <span>${formatTime(order.createdAt)}</span>
+        <span>${formatTime(transactionDate)}</span>
       </div>
       <div class="order-info-row">
         <span>Type:</span>
@@ -286,16 +402,29 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
           <span>${escapeHtml(cashierName)}</span>
         </div>
       ` : ''}
-      ${order.customerName ? `
-        <div class="order-info-row">
-          <span>Customer:</span>
-          <span>${escapeHtml(order.customerName)}</span>
+      ${order.customerName || order.customerPhone ? `
+        <div class="customer-section">
+          <div class="section-title">CUSTOMER:</div>
+          ${order.customerName ? `
+            <div class="order-info-row">
+              <span>Name:</span>
+              <span>${escapeHtml(order.customerName)}</span>
+            </div>
+          ` : ''}
+          ${order.customerPhone ? `
+            <div class="order-info-row">
+              <span>Phone:</span>
+              <span>${escapeHtml(order.customerPhone)}</span>
+            </div>
+          ` : ''}
         </div>
       ` : ''}
-      ${order.customerPhone ? `
-        <div class="order-info-row">
-          <span>Phone:</span>
-          <span>${escapeHtml(order.customerPhone)}</span>
+      ${order.customerTin ? `
+        <div class="customer-section">
+          <div class="section-title">SOLD TO:</div>
+          ${order.customerBusinessName ? `<div>${escapeHtml(order.customerBusinessName)}</div>` : ''}
+          ${order.customerBusinessAddress ? `<div style="color: #666;">${escapeHtml(order.customerBusinessAddress)}</div>` : ''}
+          <div>TIN: ${escapeHtml(order.customerTin)}</div>
         </div>
       ` : ''}
     </div>
@@ -307,7 +436,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         <tr>
           <th class="qty">Qty</th>
           <th>Item</th>
-          <th class="price">Price</th>
+          <th class="price">Amount</th>
         </tr>
       </thead>
       <tbody>
@@ -319,7 +448,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
             <td>
               <div class="item-name">${escapeHtml(item.itemName)}</div>
               ${item.itemSku ? `<div class="item-sku">${escapeHtml(item.itemSku)}</div>` : ''}
-              <div class="item-details">${formatCurrency(item.unitPrice)} each</div>
+              <div class="item-details">@ ${formatCurrency(item.unitPrice)}</div>
             </td>
             <td class="price">${formatCurrency(item.totalPrice)}</td>
           </tr>
@@ -358,31 +487,49 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         Number(order.discountTotal) > 0
           ? `
         <div class="totals-row" style="color: #008000;">
-          <span>Discount:</span>
+          <span>Less: Discount</span>
           <span>-${formatCurrency(order.discountTotal)}</span>
         </div>
       `
           : ''
       }
-      ${
-        Number(order.taxTotal) > 0
-          ? `
-        <div class="totals-row">
-          <span>Tax:</span>
-          <span>${formatCurrency(order.taxTotal)}</span>
-        </div>
-      `
-          : ''
-      }
       <div class="totals-row grand-total">
-        <span>TOTAL:</span>
+        <span>TOTAL DUE:</span>
         <span>${formatCurrency(order.grandTotal)}</span>
       </div>
     </div>
   `;
 
+  // BIR VAT Breakdown
+  const vatBreakdownHtml = isVatRegistered ? `
+    <div class="vat-breakdown">
+      <div class="vat-breakdown-title">VAT BREAKDOWN:</div>
+      <div class="vat-row">
+        <span>VATable Sales:</span>
+        <span>${formatCurrency(order.vatableSales || 0)}</span>
+      </div>
+      <div class="vat-row">
+        <span>VAT (12%):</span>
+        <span>${formatCurrency(order.vatAmount || 0)}</span>
+      </div>
+      ${(order.vatExemptSales ?? 0) > 0 ? `
+        <div class="vat-row">
+          <span>VAT Exempt Sales:</span>
+          <span>${formatCurrency(order.vatExemptSales || 0)}</span>
+        </div>
+      ` : ''}
+      ${(order.zeroRatedSales ?? 0) > 0 ? `
+        <div class="vat-row">
+          <span>Zero-Rated Sales:</span>
+          <span>${formatCurrency(order.zeroRatedSales || 0)}</span>
+        </div>
+      ` : ''}
+    </div>
+  ` : '';
+
   const paymentHtml = `
     <div class="payment-info">
+      <div class="payment-title">PAYMENT:</div>
       ${order.payments
         .map(
           (payment) => `
@@ -407,7 +554,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         cashPayment && Number(cashPayment.changeAmount) > 0
           ? `
         <div class="payment-row change-due">
-          <span>Change Due:</span>
+          <span>CHANGE:</span>
           <span>${formatCurrency(cashPayment.changeAmount)}</span>
         </div>
       `
@@ -416,8 +563,19 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
     </div>
   `;
 
+  // BIR-compliant footer
   const footerHtml = `
     <div class="footer">
+      ${hasBirConfig && (birConfig.ptuNo || birConfig.accreditationNo) ? `
+        <div class="ptu-info">
+          ${birConfig.ptuNo ? `<div>Permit to Use No.: ${escapeHtml(birConfig.ptuNo)}</div>` : ''}
+          ${birConfig.ptuDateIssued ? `<div>Date Issued: ${formatDate(birConfig.ptuDateIssued)}</div>` : ''}
+          ${birConfig.ptuValidUntil ? `<div>Valid Until: ${formatDate(birConfig.ptuValidUntil)}</div>` : ''}
+          ${birConfig.accreditationNo ? `<div>Accreditation No.: ${escapeHtml(birConfig.accreditationNo)}</div>` : ''}
+        </div>
+      ` : ''}
+      <div class="bir-statement">THIS SERVES AS YOUR SALES INVOICE</div>
+      <div class="system-generated">This receipt is system-generated and does not require signature.</div>
       <div class="footer-message">Thank you for your purchase!</div>
       <div class="footer-sub">Please come again</div>
     </div>
@@ -437,6 +595,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
       ${itemsHtml}
       ${discountsHtml}
       ${totalsHtml}
+      ${vatBreakdownHtml}
       ${paymentHtml}
       ${footerHtml}
     </body>

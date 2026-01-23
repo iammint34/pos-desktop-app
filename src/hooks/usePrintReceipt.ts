@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { usePrintStore } from '@/store/printStore';
 import { useDeviceStore } from '@/store/deviceStore';
 import { useAuthStore } from '@/store/authStore';
-import type { Order, PrintResult } from '@/types';
+import type { Order, PrintResult, BirConfig } from '@/types';
 
 interface UsePrintReceiptReturn {
   printReceipt: (order: Order) => Promise<PrintResult>;
@@ -19,6 +19,8 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
     thermalPaperWidth,
     desktopPrinterName,
     printCopies,
+    usePrintDialog,
+    useRawPrinting,
   } = usePrintStore();
 
   const { deviceConfig } = useDeviceStore();
@@ -45,6 +47,29 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
           ? `${user.firstName} ${user.lastName}`
           : undefined;
 
+        // Build BIR config from device config - include whatever is available
+        let birConfig: BirConfig | undefined;
+        console.log('[DEBUG usePrintReceipt] deviceConfig:', JSON.stringify(deviceConfig, null, 2));
+        if (deviceConfig) {
+          birConfig = {
+            registeredName: deviceConfig.registeredName || deviceConfig.storeName || '',
+            registeredAddress: deviceConfig.registeredAddress || '',
+            vatTin: deviceConfig.vatTin || '',
+            min: deviceConfig.min || '',
+            serialNumber: deviceConfig.serialNumber || '',
+            permitNumber: deviceConfig.permitNumber || '',
+            ptuNo: deviceConfig.ptuNo || '',
+            ptuDateIssued: deviceConfig.ptuDateIssued || '',
+            ptuValidUntil: deviceConfig.ptuValidUntil || '',
+            accreditationNo: deviceConfig.accreditationNo || '',
+            isVatRegistered: deviceConfig.isVatRegistered ?? true,
+            nextInvoiceNumber: deviceConfig.nextInvoiceNumber || 1,
+            grandTotalAccum: deviceConfig.grandTotalAccum || 0,
+            zCounterNo: deviceConfig.zCounterNo || 0,
+          };
+          console.log('[DEBUG usePrintReceipt] birConfig built:', JSON.stringify(birConfig, null, 2));
+        }
+
         const result = await window.electronAPI.print.printReceipt({
           order,
           printerType,
@@ -53,8 +78,11 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
           copies: printCopies,
           storeName: deviceConfig?.storeName,
           branchName: deviceConfig?.branchName,
-          storeAddress: undefined,
+          storeAddress: deviceConfig?.registeredAddress,
           cashierName,
+          showDialog: usePrintDialog,
+          useRawPrinting: printerType === 'thermal' ? useRawPrinting : false,
+          birConfig,
         });
 
         return result;
@@ -75,6 +103,8 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
       desktopPrinterName,
       thermalPaperWidth,
       printCopies,
+      usePrintDialog,
+      useRawPrinting,
       deviceConfig,
       user,
     ]

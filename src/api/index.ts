@@ -20,6 +20,35 @@ import type {
   ProcessPaymentDto,
   CashPaymentDto,
   CashPaymentResult,
+  Shift,
+  CashMovement,
+  OpenShiftDto,
+  CloseShiftDto,
+  CashInDto,
+  CashOutDto,
+  PaidOutDto,
+  CashDropDto,
+  ShiftSummary,
+  BirConfig,
+  ZReading,
+  ElectronicJournal,
+  VatBreakdown,
+  DateRangeQuery,
+  ReportQuery,
+  ExportQuery,
+  XReading,
+  SalesSummary,
+  SalesByCategory,
+  SalesByItem,
+  SalesByPaymentMethod,
+  SalesByHour,
+  TransactionReport,
+  VoidedTransaction,
+  DiscountReport,
+  RefundReport,
+  ShiftReport,
+  ZReadingReport,
+  PaginatedResponse,
 } from '@/types';
 
 // Auth API
@@ -185,4 +214,127 @@ export const salesSyncApi = {
 
   retry: (id: string) =>
     apiClient.post<{ message: string }>(`/sales-sync/retry/${id}`),
+};
+
+// Shifts API
+export const shiftsApi = {
+  open: (dto: OpenShiftDto) =>
+    apiClient.post<Shift>('/shifts/open', dto),
+
+  close: (dto: CloseShiftDto) =>
+    apiClient.post<Shift & { summary: ShiftSummary }>('/shifts/close', dto),
+
+  getCurrent: () =>
+    apiClient.get<(Shift & { summary: ShiftSummary }) | null>('/shifts/current'),
+
+  getById: (id: string) =>
+    apiClient.get<Shift & { summary: ShiftSummary }>(`/shifts/${id}`),
+
+  getMovements: (shiftId: string) =>
+    apiClient.get<CashMovement[]>(`/shifts/${shiftId}/movements`),
+
+  getSummary: (shiftId: string) =>
+    apiClient.get<{ shift: Shift; summary: ShiftSummary }>(`/shifts/${shiftId}/summary`),
+
+  cashIn: (dto: CashInDto) =>
+    apiClient.post<CashMovement>('/shifts/cash-in', dto),
+
+  cashOut: (dto: CashOutDto) =>
+    apiClient.post<CashMovement>('/shifts/cash-out', dto),
+
+  paidOut: (dto: PaidOutDto) =>
+    apiClient.post<CashMovement>('/shifts/paid-out', dto),
+
+  cashDrop: (dto: CashDropDto) =>
+    apiClient.post<CashMovement>('/shifts/cash-drop', dto),
+};
+
+// BIR Compliance API
+export const birApi = {
+  getConfig: () =>
+    apiClient.get<BirConfig>('/bir/config'),
+
+  getVatBreakdown: (grandTotal: number) =>
+    apiClient.get<VatBreakdown>('/bir/vat-breakdown', { grandTotal }),
+
+  generateZReading: () =>
+    apiClient.post<ZReading>('/bir/z-reading'),
+
+  getZReadings: (params?: { startDate?: string; endDate?: string; limit?: number }) =>
+    apiClient.get<ZReading[]>('/bir/z-readings', params),
+
+  getLatestZReading: () =>
+    apiClient.get<ZReading | null>('/bir/z-reading/latest'),
+
+  getJournalEntries: (params?: { startDate?: string; endDate?: string; limit?: number }) =>
+    apiClient.get<ElectronicJournal[]>('/bir/journal', params),
+
+  getJournalEntry: (id: string) =>
+    apiClient.get<ElectronicJournal>(`/bir/journal/${id}`),
+
+  getGrandTotalLog: (params?: { limit?: number }) =>
+    apiClient.get<{ logs: unknown[]; currentTotal: number }>('/bir/grand-total-log', params),
+};
+
+// Reports API
+export const reportsApi = {
+  // X-Reading (current day summary)
+  getXReading: () =>
+    apiClient.get<XReading>('/reports/x-reading'),
+
+  // Sales Reports
+  getDailySales: (params?: DateRangeQuery) =>
+    apiClient.get<SalesSummary>('/reports/sales/daily', params),
+
+  getSalesByCategory: (params?: DateRangeQuery) =>
+    apiClient.get<SalesByCategory[]>('/reports/sales/by-category', params),
+
+  getSalesByItem: (params?: ReportQuery) =>
+    apiClient.get<PaginatedResponse<SalesByItem>>('/reports/sales/by-item', params),
+
+  getSalesByPaymentMethod: (params?: DateRangeQuery) =>
+    apiClient.get<SalesByPaymentMethod[]>('/reports/sales/by-payment-method', params),
+
+  getSalesByHour: (params?: DateRangeQuery) =>
+    apiClient.get<SalesByHour[]>('/reports/sales/hourly', params),
+
+  // Transaction Reports
+  getTransactions: (params?: ReportQuery) =>
+    apiClient.get<PaginatedResponse<TransactionReport>>('/reports/transactions', params),
+
+  getVoidedTransactions: (params?: ReportQuery) =>
+    apiClient.get<PaginatedResponse<VoidedTransaction>>('/reports/voids', params),
+
+  getDiscountReport: (params?: DateRangeQuery) =>
+    apiClient.get<DiscountReport[]>('/reports/discounts', params),
+
+  getRefundReport: (params?: ReportQuery) =>
+    apiClient.get<PaginatedResponse<RefundReport>>('/reports/refunds', params),
+
+  // Shift Reports
+  getShiftHistory: (params?: ReportQuery) =>
+    apiClient.get<PaginatedResponse<ShiftReport>>('/reports/shifts', params),
+
+  getShiftReport: (id: string) =>
+    apiClient.get<ShiftReport>(`/reports/shifts/${id}`),
+
+  // Z-Reading History
+  getZReadingHistory: (params?: ReportQuery) =>
+    apiClient.get<PaginatedResponse<ZReadingReport>>('/reports/z-readings', params),
+
+  // Export endpoints
+  exportDailySales: (params?: ExportQuery) =>
+    apiClient.get<Blob>('/reports/sales/daily/export', { ...params, format: 'csv' }, { responseType: 'blob' }),
+
+  exportSalesByCategory: (params?: ExportQuery) =>
+    apiClient.get<Blob>('/reports/sales/by-category/export', { ...params, format: 'csv' }, { responseType: 'blob' }),
+
+  exportSalesByItem: (params?: ExportQuery) =>
+    apiClient.get<Blob>('/reports/sales/by-item/export', { ...params, format: 'csv' }, { responseType: 'blob' }),
+
+  exportTransactions: (params?: ExportQuery) =>
+    apiClient.get<Blob>('/reports/transactions/export', { ...params, format: 'csv' }, { responseType: 'blob' }),
+
+  exportZReadings: (params?: ExportQuery) =>
+    apiClient.get<Blob>('/reports/z-readings/export', { ...params, format: 'csv' }, { responseType: 'blob' }),
 };

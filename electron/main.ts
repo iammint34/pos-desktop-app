@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, screen } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getAvailablePrinters, printReceipt, testPrint } from './printService';
@@ -7,6 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let mainWindow: BrowserWindow | null = null;
+let customerDisplayWindow: BrowserWindow | null = null;
 
 const createWindow = () => {
   mainWindow = new BrowserWindow({
@@ -15,7 +16,7 @@ const createWindow = () => {
     minWidth: 1024,
     minHeight: 768,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.mjs'),
       nodeIntegration: false,
       contextIsolation: true,
     },
@@ -58,6 +59,19 @@ const createWindow = () => {
 // App lifecycle
 app.whenReady().then(() => {
   createWindow();
+
+  // Listen for display changes
+  screen.on('display-added', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('display:changed');
+    }
+  });
+
+  screen.on('display-removed', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('display:changed');
+    }
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -108,7 +122,86 @@ ipcMain.handle('print:printReceipt', async (_event, options) => {
   return printReceipt(mainWindow, options);
 });
 
-ipcMain.handle('print:testPrint', async (_event, printerName: string, printerType: 'thermal' | 'desktop') => {
+ipcMain.handle('print:testPrint', async (_event, printerName: string, printerType: 'thermal' | 'desktop', showDialog: boolean = false, useRawPrinting: boolean = false) => {
   if (!mainWindow) return { success: false, error: 'No main window' };
-  return testPrint(mainWindow, printerName, printerType);
+  return testPrint(mainWindow, printerName, printerType, showDialog, useRawPrinting);
+});
+
+// Customer Display IPC handlers
+ipcMain.handle('display:getAvailableDisplays', () => {
+  const displays = screen.getAllDisplays();
+  return displays.map((display, index) => ({
+    id: display.id,
+    label: display.id === screen.getPrimaryDisplay().id
+      ? `Display ${index + 1} (Primary)`
+      : `Display ${index + 1}`,
+    bounds: display.bounds,
+    isPrimary: display.id === screen.getPrimaryDisplay().id,
+  }));
+});
+
+ipcMain.handle('display:openCustomerDisplay', async (_event, displayId: number) => {
+  // Close existing window if open
+  if (customerDisplayWindow && !customerDisplayWindow.isDestroyed()) {
+    customerDisplayWindow.close();
+    customerDisplayWindow = null;
+  }
+
+  // Find the target display
+  const displays = screen.getAllDisplays();
+  const targetDisplay = displays.find(d => d.id === displayId) || displays[0];
+
+  customerDisplayWindow = new BrowserWindow({
+    x: targetDisplay.bounds.x,
+    y: targetDisplay.bounds.y,
+    width: targetDisplay.bounds.width,
+    height: targetDisplay.bounds.height,
+    fullscreen: true,
+    frame: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.mjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+    autoHideMenuBar: true,
+  });
+
+  // Load customer display route
+  if (process.env.VITE_DEV_SERVER_URL) {
+    customerDisplayWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}#/customer-display`);
+  } else {
+    customerDisplayWindow.loadFile(path.join(__dirname, '../dist/index.html'), {
+      hash: '/customer-display',
+    });
+  }
+
+  customerDisplayWindow.on('closed', () => {
+    customerDisplayWindow = null;
+    // Notify main window that display was closed
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('display:closed');
+    }
+  });
+
+  return { success: true };
+});
+
+ipcMain.handle('display:closeCustomerDisplay', () => {
+  if (customerDisplayWindow && !customerDisplayWindow.isDestroyed()) {
+    customerDisplayWindow.close();
+    customerDisplayWindow = null;
+  }
+  return { success: true };
+});
+
+ipcMain.handle('display:isOpen', () => {
+  return customerDisplayWindow !== null && !customerDisplayWindow.isDestroyed();
+});
+
+ipcMain.handle('display:sendToCustomerDisplay', (_event, channel: string, data: unknown) => {
+  if (customerDisplayWindow && !customerDisplayWindow.isDestroyed()) {
+    customerDisplayWindow.webContents.send(channel, data);
+    return { success: true };
+  }
+  return { success: false, error: 'Customer display not open' };
 });

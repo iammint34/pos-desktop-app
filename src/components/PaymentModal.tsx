@@ -141,7 +141,7 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
             <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6">
               <p className="text-yellow-800 text-sm">Change Due</p>
               <p className="text-3xl font-bold text-yellow-600">
-                ${changeAmount.toFixed(2)}
+                ₱{changeAmount.toFixed(2)}
               </p>
             </div>
           )}
@@ -215,17 +215,17 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
           <div className="bg-gray-50 rounded-xl p-4">
             <div className="flex justify-between text-sm text-gray-500 mb-2">
               <span>Subtotal</span>
-              <span>${Number(order.subtotal).toFixed(2)}</span>
+              <span>₱{Number(order.subtotal).toFixed(2)}</span>
             </div>
             {Number(order.discountTotal) > 0 && (
               <div className="flex justify-between text-sm text-green-600 mb-2">
                 <span>Discount</span>
-                <span>-${Number(order.discountTotal).toFixed(2)}</span>
+                <span>-₱{Number(order.discountTotal).toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between font-semibold text-lg border-t pt-2">
               <span>Total</span>
-              <span className="text-primary-600">${orderTotal.toFixed(2)}</span>
+              <span className="text-primary-600">₱{orderTotal.toFixed(2)}</span>
             </div>
           </div>
 
@@ -315,7 +315,7 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
                   onClick={handleExactAmount}
                   className="col-span-2 py-3 bg-primary-100 text-primary-700 rounded-lg font-medium hover:bg-primary-200 transition-colors"
                 >
-                  Exact ${totalDue.toFixed(2)}
+                  Exact ₱{totalDue.toFixed(2)}
                 </button>
                 <button
                   onClick={() => setCashTendered('')}
@@ -352,16 +352,16 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
                 <div className="mt-4 p-4 bg-yellow-50 rounded-xl">
                   <div className="flex justify-between text-sm text-gray-500 mb-1">
                     <span>Total Due</span>
-                    <span>${totalDue.toFixed(2)}</span>
+                    <span>₱{totalDue.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-sm text-gray-500 mb-1">
                     <span>Tendered</span>
-                    <span>${Number(cashTendered).toFixed(2)}</span>
+                    <span>₱{Number(cashTendered).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between font-semibold text-lg border-t border-yellow-200 pt-2">
                     <span>Change</span>
                     <span className={Number(cashTendered) >= totalDue ? 'text-green-600' : 'text-red-600'}>
-                      ${Math.max(0, Number(cashTendered) - totalDue).toFixed(2)}
+                      ₱{Math.max(0, Number(cashTendered) - totalDue).toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -382,7 +382,7 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
           <div className="flex justify-between items-center mb-4">
             <span className="text-gray-500">Total Due</span>
             <span className="text-2xl font-bold text-primary-600">
-              ${totalDue.toFixed(2)}
+              ₱{totalDue.toFixed(2)}
             </span>
           </div>
           <button

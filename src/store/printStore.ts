@@ -9,6 +9,8 @@ interface PrintState extends PrintSettings {
   setDesktopPrinterName: (name: string | null) => void;
   setAutoPrintAfterPayment: (enabled: boolean) => void;
   setPrintCopies: (copies: number) => void;
+  setUsePrintDialog: (enabled: boolean) => void;
+  setUseRawPrinting: (enabled: boolean) => void;
   reset: () => void;
 }
 
@@ -19,6 +21,8 @@ const defaultSettings: PrintSettings = {
   desktopPrinterName: null,
   autoPrintAfterPayment: false,
   printCopies: 1,
+  usePrintDialog: false,
+  useRawPrinting: true, // Use raw ESC/POS (recommended for thermal printers)
 };
 
 export const usePrintStore = create<PrintState>()(
@@ -32,6 +36,8 @@ export const usePrintStore = create<PrintState>()(
       setDesktopPrinterName: (name) => set({ desktopPrinterName: name }),
       setAutoPrintAfterPayment: (enabled) => set({ autoPrintAfterPayment: enabled }),
       setPrintCopies: (copies) => set({ printCopies: Math.max(1, Math.min(5, copies)) }),
+      setUsePrintDialog: (enabled) => set({ usePrintDialog: enabled }),
+      setUseRawPrinting: (enabled) => set({ useRawPrinting: enabled }),
       reset: () => set(defaultSettings),
     }),
     {

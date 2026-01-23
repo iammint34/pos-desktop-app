@@ -10,12 +10,33 @@ import {
   Loader2,
   LogOut,
   Key,
-  Printer
+  Printer,
+  MonitorPlay,
+  Trash2,
+  Plus,
+  Image
 } from 'lucide-react';
 import { deviceApi, syncApi, authApi } from '@/api';
-import { useDeviceStore, useAuthStore, usePrintStore } from '@/store';
+import { useDeviceStore, useAuthStore, usePrintStore, useCustomerDisplayStore } from '@/store';
 import { useNavigate } from 'react-router-dom';
-import type { PrinterInfo, PrinterType, ThermalPaperWidth } from '@/types';
+import type { PrinterInfo, PrinterType, ThermalPaperWidth, DisplayInfo } from '@/types';
+
+// Helper to interpret printer status codes
+function getPrinterStatusText(status: number): { text: string; isOk: boolean } {
+  // Status 0 means ready in most cases
+  if (status === 0) return { text: 'Ready', isOk: true };
+  // Common status flags (these can be combined)
+  const issues: string[] = [];
+  if (status & 1) issues.push('Paused');
+  if (status & 2) issues.push('Error');
+  if (status & 8) issues.push('Offline');
+  if (status & 16) issues.push('Paper Out');
+  if (status & 64) issues.push('Paper Jam');
+  if (status & 128) issues.push('Door Open');
+  if (status & 4096) issues.push('Busy');
+  if (issues.length === 0) issues.push(`Status: ${status}`);
+  return { text: issues.join(', '), isOk: false };
+}
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
@@ -33,18 +54,38 @@ export default function SettingsPage() {
     desktopPrinterName,
     autoPrintAfterPayment,
     printCopies,
+    usePrintDialog,
+    useRawPrinting,
     setPrinterType,
     setThermalPrinterName,
     setThermalPaperWidth,
     setDesktopPrinterName,
     setAutoPrintAfterPayment,
     setPrintCopies,
+    setUsePrintDialog,
+    setUseRawPrinting,
   } = usePrintStore();
 
   const [availablePrinters, setAvailablePrinters] = useState<PrinterInfo[]>([]);
   const [loadingPrinters, setLoadingPrinters] = useState(false);
   const [testPrintStatus, setTestPrintStatus] = useState<'idle' | 'printing' | 'success' | 'error'>('idle');
   const [testPrintError, setTestPrintError] = useState<string | null>(null);
+
+  // Customer Display settings
+  const {
+    settings: displaySettings,
+    isWindowOpen: isDisplayOpen,
+    setSettings: setDisplaySettings,
+    setEnabled: setDisplayEnabled,
+    setDisplayId: setSelectedDisplayId,
+    addAdImage,
+    removeAdImage,
+    setWindowOpen,
+  } = useCustomerDisplayStore();
+
+  const [availableDisplays, setAvailableDisplays] = useState<DisplayInfo[]>([]);
+  const [loadingDisplays, setLoadingDisplays] = useState(false);
+  const [newAdImageUrl, setNewAdImageUrl] = useState('');
 
   // Load available printers
   const loadPrinters = async () => {
@@ -59,11 +100,101 @@ export default function SettingsPage() {
     }
   };
 
+  // Check if display API is available
+  const isDisplayApiAvailable = !!window.electronAPI?.display;
+
+  // Load available displays
+  const loadDisplays = async () => {
+    if (!window.electronAPI?.display) return;
+    setLoadingDisplays(true);
+    try {
+      const displays = await window.electronAPI.display.getAvailableDisplays();
+      setAvailableDisplays(displays);
+    } catch (error) {
+      console.error('Failed to load displays:', error);
+    } finally {
+      setLoadingDisplays(false);
+    }
+  };
+
+  // Check display window status
+  const checkDisplayStatus = async () => {
+    if (!isDisplayApiAvailable) return;
+    try {
+      const isOpen = await window.electronAPI.display.isOpen();
+      setWindowOpen(isOpen);
+    } catch (error) {
+      console.error('Failed to check display status:', error);
+    }
+  };
+
   useEffect(() => {
     loadPrinters();
+    loadDisplays();
+    checkDisplayStatus();
+
+    if (isDisplayApiAvailable) {
+      // Listen for display closed event
+      const unsubClose = window.electronAPI.display.onDisplayClosed(() => {
+        setWindowOpen(false);
+      });
+
+      // Listen for display added/removed events
+      const unsubChanged = window.electronAPI.display.onDisplayChanged(() => {
+        console.log('Display configuration changed, refreshing...');
+        loadDisplays();
+      });
+
+      return () => {
+        unsubClose();
+        unsubChanged();
+      };
+    }
   }, []);
 
-  const handleTestPrint = async () => {
+  // Open customer display
+  const handleOpenDisplay = async () => {
+    if (!isDisplayApiAvailable) return;
+    if (!displaySettings.displayId) {
+      alert('Please select a display first');
+      return;
+    }
+    try {
+      await window.electronAPI.display.openCustomerDisplay(displaySettings.displayId);
+      setWindowOpen(true);
+      // Send initial settings to display
+      await window.electronAPI.display.sendToCustomerDisplay('customer-display:settings-update', displaySettings);
+      // Send store info
+      await window.electronAPI.display.sendToCustomerDisplay('customer-display:order-update', {
+        order: null,
+        storeName: deviceConfig?.storeName || '',
+        branchName: deviceConfig?.branchName || '',
+      });
+    } catch (error) {
+      console.error('Failed to open customer display:', error);
+    }
+  };
+
+  // Close customer display
+  const handleCloseDisplay = async () => {
+    if (!isDisplayApiAvailable) return;
+    try {
+      await window.electronAPI.display.closeCustomerDisplay();
+      setWindowOpen(false);
+    } catch (error) {
+      console.error('Failed to close customer display:', error);
+    }
+  };
+
+  // Add advertisement image
+  const handleAddAdImage = () => {
+    if (newAdImageUrl.trim()) {
+      addAdImage(newAdImageUrl.trim());
+      setNewAdImageUrl('');
+    }
+  };
+
+  const handleTestPrint = async (showDialog: boolean = false, rawMode: boolean = false) => {
     const printerName = printerType === 'thermal' ? thermalPrinterName : desktopPrinterName;
     if (!printerName || printerType === 'none') {
       setTestPrintError('No printer selected');
@@ -75,7 +206,9 @@ export default function SettingsPage() {
     setTestPrintError(null);
 
     try {
-      const result = await window.electronAPI.print.testPrint(printerName, printerType);
+      // For thermal printers, use raw mode if enabled
+      const useRaw = printerType === 'thermal' && (rawMode || useRawPrinting);
+      const result = await window.electronAPI.print.testPrint(printerName, printerType, showDialog, useRaw);
       if (result.success) {
         setTestPrintStatus('success');
       } else {
@@ -105,10 +238,17 @@ export default function SettingsPage() {
   // Trigger sync mutation
   const syncMutation = useMutation({
     mutationFn: () => syncApi.trigger(),
-    onSuccess: () => {
+    onSuccess: async () => {
       refetchStatus();
       queryClient.invalidateQueries({ queryKey: ['categories-with-items'] });
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      // Refresh device config to get updated BIR values
+      try {
+        const config = await deviceApi.getConfig();
+        useDeviceStore.getState().setDeviceConfig(config);
+      } catch (error) {
+        console.error('Failed to refresh device config after sync:', error);
+      }
     },
   });
 
@@ -310,12 +450,16 @@ export default function SettingsPage() {
                     disabled={loadingPrinters}
                   >
                     <option value="">Select Printer...</option>
-                    {availablePrinters.map((printer) => (
-                      <option key={printer.name} value={printer.name}>
-                        {printer.displayName}
-                        {printer.isDefault ? ' (Default)' : ''}
-                      </option>
-                    ))}
+                    {availablePrinters.map((printer) => {
+                      const status = getPrinterStatusText(printer.status);
+                      return (
+                        <option key={printer.name} value={printer.name}>
+                          {printer.displayName}
+                          {printer.isDefault ? ' (Default)' : ''}
+                          {!status.isOk ? ` - ${status.text}` : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                   <button
                     onClick={loadPrinters}
@@ -326,6 +470,18 @@ export default function SettingsPage() {
                     <RefreshCw className={`w-4 h-4 ${loadingPrinters ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
+                {thermalPrinterName && (() => {
+                  const selectedPrinter = availablePrinters.find(p => p.name === thermalPrinterName);
+                  if (selectedPrinter) {
+                    const status = getPrinterStatusText(selectedPrinter.status);
+                    return (
+                      <p className={`text-sm mt-1 ${status.isOk ? 'text-green-600' : 'text-amber-600'}`}>
+                        Printer status: {status.text}
+                      </p>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
 
               <div>
@@ -358,12 +514,16 @@ export default function SettingsPage() {
                   disabled={loadingPrinters}
                 >
                   <option value="">Select Printer...</option>
-                  {availablePrinters.map((printer) => (
-                    <option key={printer.name} value={printer.name}>
-                      {printer.displayName}
-                      {printer.isDefault ? ' (Default)' : ''}
-                    </option>
-                  ))}
+                  {availablePrinters.map((printer) => {
+                    const status = getPrinterStatusText(printer.status);
+                    return (
+                      <option key={printer.name} value={printer.name}>
+                        {printer.displayName}
+                        {printer.isDefault ? ' (Default)' : ''}
+                        {!status.isOk ? ` - ${status.text}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
                 <button
                   onClick={loadPrinters}
@@ -374,6 +534,18 @@ export default function SettingsPage() {
                   <RefreshCw className={`w-4 h-4 ${loadingPrinters ? 'animate-spin' : ''}`} />
                 </button>
               </div>
+              {desktopPrinterName && (() => {
+                const selectedPrinter = availablePrinters.find(p => p.name === desktopPrinterName);
+                if (selectedPrinter) {
+                  const status = getPrinterStatusText(selectedPrinter.status);
+                  return (
+                    <p className={`text-sm mt-1 ${status.isOk ? 'text-green-600' : 'text-amber-600'}`}>
+                      Printer status: {status.text}
+                    </p>
+                  );
+                }
+                return null;
+              })()}
             </div>
           )}
 
@@ -399,6 +571,48 @@ export default function SettingsPage() {
                 </button>
               </div>
 
+              {printerType === 'thermal' && (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-gray-900">Use raw ESC/POS printing</p>
+                    <p className="text-sm text-gray-500">Send raw commands directly to thermal printer (recommended)</p>
+                  </div>
+                  <button
+                    onClick={() => setUseRawPrinting(!useRawPrinting)}
+                    className={`relative w-12 h-6 rounded-full transition-colors ${
+                      useRawPrinting ? 'bg-primary-600' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                        useRawPrinting ? 'translate-x-6' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
+
+              {!useRawPrinting && (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-gray-900">Use print dialog</p>
+                    <p className="text-sm text-gray-500">Show print dialog instead of silent printing</p>
+                  </div>
+                  <button
+                    onClick={() => setUsePrintDialog(!usePrintDialog)}
+                    className={`relative w-12 h-6 rounded-full transition-colors ${
+                      usePrintDialog ? 'bg-primary-600' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                        usePrintDialog ? 'translate-x-6' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label className="text-sm font-medium text-gray-700 mb-2 block">
                   Number of Copies
@@ -418,11 +632,11 @@ export default function SettingsPage() {
 
               {/* Test Print */}
               <div className="pt-4 border-t">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <button
-                    onClick={handleTestPrint}
+                    onClick={() => handleTestPrint(false)}
                     disabled={testPrintStatus === 'printing' || !((printerType === 'thermal' && thermalPrinterName) || (printerType === 'desktop' && desktopPrinterName))}
-                    className="btn-secondary flex items-center gap-2"
+                    className="btn-primary flex items-center gap-2"
                   >
                     {testPrintStatus === 'printing' ? (
                       <>
@@ -448,6 +662,259 @@ export default function SettingsPage() {
                       {testPrintError}
                     </span>
                   )}
+                </div>
+                {printerType === 'thermal' && useRawPrinting && (
+                  <p className="text-xs text-green-600 mt-2">
+                    Using raw ESC/POS printing (recommended for thermal printers)
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Customer Display Settings */}
+      <div className="card p-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+          <MonitorPlay className="w-5 h-5 text-gray-400" />
+          Customer Display
+        </h2>
+
+        <div className="space-y-4">
+          {/* Enable/Disable Toggle */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium text-gray-900">Enable Customer Display</p>
+              <p className="text-sm text-gray-500">Show order details on a secondary screen</p>
+            </div>
+            <button
+              onClick={() => setDisplayEnabled(!displaySettings.enabled)}
+              className={`relative w-12 h-6 rounded-full transition-colors ${
+                displaySettings.enabled ? 'bg-primary-600' : 'bg-gray-200'
+              }`}
+            >
+              <span
+                className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                  displaySettings.enabled ? 'translate-x-6' : ''
+                }`}
+              />
+            </button>
+          </div>
+
+          {displaySettings.enabled && (
+            <>
+              {/* Display Selection */}
+              <div>
+                <label className="text-sm font-medium text-gray-700 mb-2 block">
+                  Select Display
+                </label>
+                <div className="flex gap-2">
+                  <select
+                    value={displaySettings.displayId || ''}
+                    onChange={(e) => setSelectedDisplayId(e.target.value ? Number(e.target.value) : null)}
+                    className="input-pos flex-1"
+                    disabled={loadingDisplays}
+                  >
+                    <option value="">Select Display...</option>
+                    {availableDisplays.map((display) => (
+                      <option key={display.id} value={display.id}>
+                        {display.label} ({display.bounds.width}x{display.bounds.height})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={loadDisplays}
+                    disabled={loadingDisplays}
+                    className="btn-secondary px-3"
+                    title="Refresh Displays"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${loadingDisplays ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+                {availableDisplays.length <= 1 && (
+                  <p className="text-sm text-amber-600 mt-1">
+                    Only one display detected. Connect a secondary monitor for customer display.
+                  </p>
+                )}
+              </div>
+
+              {/* Open/Close Display Button */}
+              <div className="flex gap-2">
+                {isDisplayOpen ? (
+                  <button
+                    onClick={handleCloseDisplay}
+                    className="btn-danger flex items-center gap-2"
+                  >
+                    <Monitor className="w-4 h-4" />
+                    Close Customer Display
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleOpenDisplay}
+                    disabled={!displaySettings.displayId}
+                    className="btn-primary flex items-center gap-2"
+                  >
+                    <Monitor className="w-4 h-4" />
+                    Open Customer Display
+                  </button>
+                )}
+                {isDisplayOpen && (
+                  <span className="text-green-600 text-sm flex items-center gap-1">
+                    <CheckCircle className="w-4 h-4" />
+                    Display is active
+                  </span>
+                )}
+              </div>
+
+              {/* Appearance Settings */}
+              <div className="pt-4 border-t">
+                <h3 className="text-sm font-medium text-gray-700 mb-3">Appearance</h3>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm text-gray-500 mb-1 block">Background Color</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="color"
+                        value={displaySettings.backgroundColor}
+                        onChange={(e) => setDisplaySettings({ backgroundColor: e.target.value })}
+                        className="w-10 h-10 rounded cursor-pointer"
+                      />
+                      <input
+                        type="text"
+                        value={displaySettings.backgroundColor}
+                        onChange={(e) => setDisplaySettings({ backgroundColor: e.target.value })}
+                        className="input-pos flex-1 font-mono text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-sm text-gray-500 mb-1 block">Accent Color</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="color"
+                        value={displaySettings.accentColor}
+                        onChange={(e) => setDisplaySettings({ accentColor: e.target.value })}
+                        className="w-10 h-10 rounded cursor-pointer"
+                      />
+                      <input
+                        type="text"
+                        value={displaySettings.accentColor}
+                        onChange={(e) => setDisplaySettings({ accentColor: e.target.value })}
+                        className="input-pos flex-1 font-mono text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between mt-4">
+                  <div>
+                    <p className="font-medium text-gray-900">Show Store Name</p>
+                    <p className="text-sm text-gray-500">Display store name in header</p>
+                  </div>
+                  <button
+                    onClick={() => setDisplaySettings({ showStoreName: !displaySettings.showStoreName })}
+                    className={`relative w-12 h-6 rounded-full transition-colors ${
+                      displaySettings.showStoreName ? 'bg-primary-600' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                        displaySettings.showStoreName ? 'translate-x-6' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Advertisement Settings */}
+              <div className="pt-4 border-t">
+                <h3 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
+                  <Image className="w-4 h-4" />
+                  Advertisement Images
+                </h3>
+
+                <div className="space-y-3">
+                  {/* Add image input */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newAdImageUrl}
+                      onChange={(e) => setNewAdImageUrl(e.target.value)}
+                      placeholder="Enter image URL..."
+                      className="input-pos flex-1"
+                      onKeyDown={(e) => e.key === 'Enter' && handleAddAdImage()}
+                    />
+                    <button
+                      onClick={handleAddAdImage}
+                      disabled={!newAdImageUrl.trim()}
+                      className="btn-primary px-3"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Image list */}
+                  {displaySettings.adImages.length > 0 ? (
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {displaySettings.adImages.map((url, index) => (
+                        <div key={index} className="flex items-center gap-2 bg-gray-50 p-2 rounded">
+                          <img
+                            src={url}
+                            alt={`Ad ${index + 1}`}
+                            className="w-12 h-12 object-cover rounded"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect fill="%23ddd" width="48" height="48"/><text x="50%" y="50%" text-anchor="middle" dy=".3em" fill="%23999" font-size="8">Error</text></svg>';
+                            }}
+                          />
+                          <span className="flex-1 text-sm text-gray-600 truncate">{url}</span>
+                          <button
+                            onClick={() => removeAdImage(index)}
+                            className="p-1 text-red-500 hover:bg-red-50 rounded"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-400 text-center py-4">
+                      No advertisement images. Add URLs above to display when idle.
+                    </p>
+                  )}
+
+                  {/* Slideshow interval */}
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm text-gray-700">Slideshow Interval</label>
+                    <select
+                      value={displaySettings.adIntervalSeconds}
+                      onChange={(e) => setDisplaySettings({ adIntervalSeconds: Number(e.target.value) })}
+                      className="input-pos w-32"
+                    >
+                      <option value={3}>3 seconds</option>
+                      <option value={5}>5 seconds</option>
+                      <option value={10}>10 seconds</option>
+                      <option value={15}>15 seconds</option>
+                      <option value={30}>30 seconds</option>
+                    </select>
+                  </div>
+
+                  {/* Idle timeout */}
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm text-gray-700">Return to Idle After Payment</label>
+                    <select
+                      value={displaySettings.idleTimeoutSeconds}
+                      onChange={(e) => setDisplaySettings({ idleTimeoutSeconds: Number(e.target.value) })}
+                      className="input-pos w-32"
+                    >
+                      <option value={10}>10 seconds</option>
+                      <option value={15}>15 seconds</option>
+                      <option value={30}>30 seconds</option>
+                      <option value={60}>1 minute</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </>
