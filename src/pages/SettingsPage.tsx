@@ -20,6 +20,8 @@ import { deviceApi, syncApi, authApi } from '@/api';
 import { useDeviceStore, useAuthStore, usePrintStore, useCustomerDisplayStore } from '@/store';
 import { useNavigate } from 'react-router-dom';
 import type { PrinterInfo, PrinterType, ThermalPaperWidth, DisplayInfo } from '@/types';
+import PermissionGate from '@/components/PermissionGate';
+import { POS_PERMISSIONS } from '@/constants/permissions';
 
 // Helper to interpret printer status codes
 function getPrinterStatusText(status: number): { text: string; isOk: boolean } {
@@ -53,6 +55,8 @@ export default function SettingsPage() {
     thermalPaperWidth,
     desktopPrinterName,
     autoPrintAfterPayment,
+    autoPrintKitchenAfterOrder,
+    autoPrintKitchenAfterPayment,
     printCopies,
     usePrintDialog,
     useRawPrinting,
@@ -61,6 +65,8 @@ export default function SettingsPage() {
     setThermalPaperWidth,
     setDesktopPrinterName,
     setAutoPrintAfterPayment,
+    setAutoPrintKitchenAfterOrder,
+    setAutoPrintKitchenAfterPayment,
     setPrintCopies,
     setUsePrintDialog,
     setUseRawPrinting,
@@ -326,14 +332,16 @@ export default function SettingsPage() {
           <p className="text-gray-500">Device not registered</p>
         )}
 
-        <div className="mt-4 pt-4 border-t">
-          <button
-            onClick={handleUnregister}
-            className="btn-danger text-sm"
-          >
-            Unregister Device
-          </button>
-        </div>
+        <PermissionGate permission={POS_PERMISSIONS.MANAGE_DEVICE}>
+          <div className="mt-4 pt-4 border-t">
+            <button
+              onClick={handleUnregister}
+              className="btn-danger text-sm"
+            >
+              Unregister Device
+            </button>
+          </div>
+        </PermissionGate>
       </div>
 
       {/* Sync Status */}
@@ -554,7 +562,7 @@ export default function SettingsPage() {
             <>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium text-gray-900">Auto-print after payment</p>
+                  <p className="font-medium text-gray-900">Auto-print receipt after payment</p>
                   <p className="text-sm text-gray-500">Automatically print receipt when payment is complete</p>
                 </div>
                 <button
@@ -569,6 +577,51 @@ export default function SettingsPage() {
                     }`}
                   />
                 </button>
+              </div>
+
+              {/* Kitchen Order Auto-Print Options */}
+              <div className="pt-3 border-t border-gray-100">
+                <p className="text-sm font-medium text-gray-700 mb-3">Kitchen Order Printing</p>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-gray-900">Auto-print when order created</p>
+                      <p className="text-sm text-gray-500">Print kitchen ticket immediately when order is placed</p>
+                    </div>
+                    <button
+                      onClick={() => setAutoPrintKitchenAfterOrder(!autoPrintKitchenAfterOrder)}
+                      className={`relative w-12 h-6 rounded-full transition-colors ${
+                        autoPrintKitchenAfterOrder ? 'bg-orange-500' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                          autoPrintKitchenAfterOrder ? 'translate-x-6' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-gray-900">Auto-print after payment</p>
+                      <p className="text-sm text-gray-500">Print kitchen ticket after payment is complete</p>
+                    </div>
+                    <button
+                      onClick={() => setAutoPrintKitchenAfterPayment(!autoPrintKitchenAfterPayment)}
+                      className={`relative w-12 h-6 rounded-full transition-colors ${
+                        autoPrintKitchenAfterPayment ? 'bg-orange-500' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                          autoPrintKitchenAfterPayment ? 'translate-x-6' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {printerType === 'thermal' && (
@@ -675,6 +728,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Customer Display Settings */}
+      <PermissionGate permission={POS_PERMISSIONS.MANAGE_DEVICE}>
       <div className="card p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
           <MonitorPlay className="w-5 h-5 text-gray-400" />
@@ -921,6 +975,7 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+      </PermissionGate>
 
       {/* User Settings */}
       <div className="card p-6">

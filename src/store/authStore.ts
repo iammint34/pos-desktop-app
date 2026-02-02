@@ -12,11 +12,12 @@ interface AuthState {
   login: (user: User, token: string) => void;
   logout: () => void;
   setLoading: (loading: boolean) => void;
+  hasPermission: (code: string) => boolean;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       isAuthenticated: false,
       isLoading: false,
@@ -34,6 +35,20 @@ export const useAuthStore = create<AuthState>()(
       },
 
       setLoading: (loading) => set({ isLoading: loading }),
+
+      hasPermission: (code: string): boolean => {
+        const { user } = get();
+        if (!user) return false;
+
+        // If permissions array is populated, use it for fine-grained check
+        if (user.permissions && user.permissions.length > 0) {
+          return user.permissions.includes(code);
+        }
+
+        // Fallback: if no permissions synced, use role-based check
+        // MANAGER gets all permissions, STAFF gets none of the gated ones
+        return user.role === 'MANAGER';
+      },
     }),
     {
       name: 'auth-storage',

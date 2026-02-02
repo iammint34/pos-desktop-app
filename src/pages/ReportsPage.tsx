@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { reportsApi, birApi } from '@/api';
 import clsx from 'clsx';
+import { useAuthStore } from '@/store';
+import { POS_PERMISSIONS } from '@/constants/permissions';
 
 type ReportTab = 'x-reading' | 'daily-sales' | 'by-category' | 'by-item' | 'by-payment' | 'by-hour' | 'transactions' | 'voids' | 'discounts' | 'refunds' | 'shifts' | 'z-readings';
 
@@ -40,6 +42,10 @@ const TABS: { id: ReportTab; label: string; icon: React.ElementType }[] = [
 ];
 
 export default function ReportsPage() {
+  const { hasPermission } = useAuthStore();
+  const canGenerateZReading = hasPermission(POS_PERMISSIONS.GENERATE_Z_READING);
+  const canExportReports = hasPermission(POS_PERMISSIONS.EXPORT_REPORTS);
+
   const [activeTab, setActiveTab] = useState<ReportTab>('x-reading');
   const [startDate, setStartDate] = useState(() => {
     const today = new Date();
@@ -79,7 +85,7 @@ export default function ReportsPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 mb-4 overflow-x-auto pb-2">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => tab.id !== 'z-readings' || canGenerateZReading).map((tab) => {
           const Icon = tab.icon;
           return (
             <button
@@ -102,17 +108,17 @@ export default function ReportsPage() {
       {/* Content */}
       <div className="flex-1 overflow-hidden">
         {activeTab === 'x-reading' && <XReadingReport />}
-        {activeTab === 'daily-sales' && <DailySalesReport dateParams={dateParams} />}
-        {activeTab === 'by-category' && <SalesByCategoryReport dateParams={dateParams} />}
-        {activeTab === 'by-item' && <SalesByItemReport dateParams={dateParams} />}
+        {activeTab === 'daily-sales' && <DailySalesReport dateParams={dateParams} canExport={canExportReports} />}
+        {activeTab === 'by-category' && <SalesByCategoryReport dateParams={dateParams} canExport={canExportReports} />}
+        {activeTab === 'by-item' && <SalesByItemReport dateParams={dateParams} canExport={canExportReports} />}
         {activeTab === 'by-payment' && <SalesByPaymentReport dateParams={dateParams} />}
         {activeTab === 'by-hour' && <SalesByHourReport dateParams={dateParams} />}
-        {activeTab === 'transactions' && <TransactionsReport dateParams={dateParams} />}
+        {activeTab === 'transactions' && <TransactionsReport dateParams={dateParams} canExport={canExportReports} />}
         {activeTab === 'voids' && <VoidsReport dateParams={dateParams} />}
         {activeTab === 'discounts' && <DiscountsReport dateParams={dateParams} />}
         {activeTab === 'refunds' && <RefundsReport dateParams={dateParams} />}
         {activeTab === 'shifts' && <ShiftsReport dateParams={dateParams} />}
-        {activeTab === 'z-readings' && <ZReadingsReport dateParams={dateParams} />}
+        {activeTab === 'z-readings' && <ZReadingsReport dateParams={dateParams} canExport={canExportReports} />}
       </div>
     </div>
   );
@@ -262,7 +268,7 @@ function XReadingReport() {
 }
 
 // Daily Sales Report Component
-function DailySalesReport({ dateParams }: { dateParams: { startDate: string; endDate: string } }) {
+function DailySalesReport({ dateParams, canExport = true }: { dateParams: { startDate: string; endDate: string }; canExport?: boolean }) {
   const { data, isLoading } = useQuery({
     queryKey: ['daily-sales', dateParams],
     queryFn: () => reportsApi.getDailySales(dateParams),
@@ -285,10 +291,12 @@ function DailySalesReport({ dateParams }: { dateParams: { startDate: string; end
     <div className="card h-full overflow-auto p-6">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-bold text-gray-900">Daily Sales Summary</h2>
-        <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
-          <Download className="w-4 h-4" />
-          Export CSV
-        </button>
+        {canExport && (
+          <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
+            <Download className="w-4 h-4" />
+            Export CSV
+          </button>
+        )}
       </div>
 
       <div className="space-y-6">
@@ -368,7 +376,7 @@ function DailySalesReport({ dateParams }: { dateParams: { startDate: string; end
 }
 
 // Sales by Category Report
-function SalesByCategoryReport({ dateParams }: { dateParams: { startDate: string; endDate: string } }) {
+function SalesByCategoryReport({ dateParams, canExport = true }: { dateParams: { startDate: string; endDate: string }; canExport?: boolean }) {
   const { data, isLoading } = useQuery({
     queryKey: ['sales-by-category', dateParams],
     queryFn: () => reportsApi.getSalesByCategory(dateParams),
@@ -393,10 +401,12 @@ function SalesByCategoryReport({ dateParams }: { dateParams: { startDate: string
     <div className="card h-full overflow-auto p-6">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-bold text-gray-900">Sales by Category</h2>
-        <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
-          <Download className="w-4 h-4" />
-          Export CSV
-        </button>
+        {canExport && (
+          <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
+            <Download className="w-4 h-4" />
+            Export CSV
+          </button>
+        )}
       </div>
 
       <table className="w-full">
@@ -441,7 +451,7 @@ function SalesByCategoryReport({ dateParams }: { dateParams: { startDate: string
 }
 
 // Sales by Item Report
-function SalesByItemReport({ dateParams }: { dateParams: { startDate: string; endDate: string } }) {
+function SalesByItemReport({ dateParams, canExport = true }: { dateParams: { startDate: string; endDate: string }; canExport?: boolean }) {
   const [page, setPage] = useState(1);
 
   const { data, isLoading } = useQuery({
@@ -466,10 +476,12 @@ function SalesByItemReport({ dateParams }: { dateParams: { startDate: string; en
     <div className="card h-full overflow-hidden flex flex-col">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-xl font-bold text-gray-900">Sales by Item</h2>
-        <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
-          <Download className="w-4 h-4" />
-          Export CSV
-        </button>
+        {canExport && (
+          <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
+            <Download className="w-4 h-4" />
+            Export CSV
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -617,7 +629,7 @@ function SalesByHourReport({ dateParams }: { dateParams: { startDate: string; en
 }
 
 // Transactions Report
-function TransactionsReport({ dateParams }: { dateParams: { startDate: string; endDate: string } }) {
+function TransactionsReport({ dateParams, canExport = true }: { dateParams: { startDate: string; endDate: string }; canExport?: boolean }) {
   const [page, setPage] = useState(1);
 
   const { data, isLoading } = useQuery({
@@ -642,10 +654,12 @@ function TransactionsReport({ dateParams }: { dateParams: { startDate: string; e
     <div className="card h-full overflow-hidden flex flex-col">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-xl font-bold text-gray-900">Transaction History</h2>
-        <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
-          <Download className="w-4 h-4" />
-          Export CSV
-        </button>
+        {canExport && (
+          <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
+            <Download className="w-4 h-4" />
+            Export CSV
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -913,7 +927,7 @@ function ShiftsReport({ dateParams }: { dateParams: { startDate: string; endDate
 }
 
 // Z-Readings Report
-function ZReadingsReport({ dateParams }: { dateParams: { startDate: string; endDate: string } }) {
+function ZReadingsReport({ dateParams, canExport = true }: { dateParams: { startDate: string; endDate: string }; canExport?: boolean }) {
   const [page, setPage] = useState(1);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [closeDayResult, setCloseDayResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -967,10 +981,12 @@ function ZReadingsReport({ dateParams }: { dateParams: { startDate: string; endD
             <FileText className="w-4 h-4" />
             {closeDayMutation.isPending ? 'Generating...' : 'Close Day (Z-Reading)'}
           </button>
-          <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
-            <Download className="w-4 h-4" />
-            Export CSV
-          </button>
+          {canExport && (
+            <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
+              <Download className="w-4 h-4" />
+              Export CSV
+            </button>
+          )}
         </div>
       </div>
 

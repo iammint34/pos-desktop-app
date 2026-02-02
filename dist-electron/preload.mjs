@@ -10,7 +10,8 @@ electron.contextBridge.exposeInMainWorld("electronAPI", {
   print: {
     getAvailablePrinters: () => electron.ipcRenderer.invoke("print:getAvailablePrinters"),
     printReceipt: (options) => electron.ipcRenderer.invoke("print:printReceipt", options),
-    testPrint: (printerName, printerType, showDialog = false, useRawPrinting = false) => electron.ipcRenderer.invoke("print:testPrint", printerName, printerType, showDialog, useRawPrinting)
+    testPrint: (printerName, printerType, showDialog = false, useRawPrinting = false) => electron.ipcRenderer.invoke("print:testPrint", printerName, printerType, showDialog, useRawPrinting),
+    printKitchenOrder: (options) => electron.ipcRenderer.invoke("print:printKitchenOrder", options)
   },
   // Customer Display APIs
   display: {

@@ -14,6 +14,7 @@ import {
   ReportsPage,
 } from '@/pages';
 import { Loader2, Clock, PlayCircle } from 'lucide-react';
+import { POS_PERMISSIONS } from '@/constants/permissions';
 
 // Account for Windows title bar overlay (40px from Electron config)
 const TITLE_BAR_HEIGHT = 40;
@@ -49,6 +50,17 @@ function ShiftRequiredRoute({ children, onOpenShift }: { children: React.ReactNo
 
   if (!currentShift) {
     return <ShiftRequiredMessage onOpenShift={onOpenShift} />;
+  }
+
+  return <>{children}</>;
+}
+
+// Wrapper component for routes that require a specific permission
+function PermissionRequiredRoute({ children, permission }: { children: React.ReactNode; permission: string }) {
+  const hasPermission = useAuthStore((s) => s.hasPermission);
+
+  if (!hasPermission(permission)) {
+    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
@@ -253,13 +265,22 @@ function AuthenticatedRoutes() {
           <Route
             path="/orders"
             element={
-              <ShiftRequiredRoute onOpenShift={handleOpenShift}>
-                <OrdersPage />
-              </ShiftRequiredRoute>
+              <PermissionRequiredRoute permission={POS_PERMISSIONS.VIEW_ORDERS_HISTORY}>
+                <ShiftRequiredRoute onOpenShift={handleOpenShift}>
+                  <OrdersPage />
+                </ShiftRequiredRoute>
+              </PermissionRequiredRoute>
             }
           />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/reports" element={<ReportsPage />} />
+          <Route
+            path="/reports"
+            element={
+              <PermissionRequiredRoute permission={POS_PERMISSIONS.VIEW_REPORTS}>
+                <ReportsPage />
+              </PermissionRequiredRoute>
+            }
+          />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

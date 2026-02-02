@@ -562,3 +562,64 @@ async function testPrintWithDialog(
     };
   }
 }
+
+// ============================================================
+// KITCHEN ORDER TICKET
+// ============================================================
+
+export interface PrintKitchenOrderOptions {
+  order: any;
+  printerName: string;
+  paperWidth?: '58mm' | '80mm';
+  copies?: number;
+  storeName?: string;
+  branchName?: string;
+}
+
+/**
+ * Print kitchen order ticket (checklist for kitchen staff)
+ */
+export async function printKitchenOrder(
+  options: PrintKitchenOrderOptions
+): Promise<PrintResult> {
+  const {
+    order,
+    printerName,
+    paperWidth = '80mm',
+    copies = 1,
+    storeName,
+    branchName,
+  } = options;
+
+  if (!printerName) {
+    return { success: false, error: 'No printer configured' };
+  }
+
+  console.log(`Printing kitchen order to: ${printerName}`);
+
+  try {
+    for (let i = 0; i < copies; i++) {
+      console.log(`Printing kitchen order copy ${i + 1}/${copies}...`);
+      const result = await thermalPrinter.printKitchenOrder({
+        order,
+        paperWidth,
+        printerName,
+        storeName,
+        branchName,
+      });
+
+      if (!result.success) {
+        return result;
+      }
+    }
+
+    console.log('Kitchen order print completed successfully');
+    return { success: true };
+  } catch (error) {
+    console.error('Kitchen order print error:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Kitchen order print failed',
+    };
+  }
+}

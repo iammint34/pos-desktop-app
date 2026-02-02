@@ -6,6 +6,7 @@ import type { Order, PrintResult, BirConfig } from '@/types';
 
 interface UsePrintReceiptReturn {
   printReceipt: (order: Order) => Promise<PrintResult>;
+  printKitchenOrder: (order: Order) => Promise<PrintResult>;
   isPrinting: boolean;
   isConfigured: boolean;
 }
@@ -110,8 +111,51 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
     ]
   );
 
+  const printKitchenOrder = useCallback(
+    async (order: Order): Promise<PrintResult> => {
+      if (!isConfigured) {
+        return { success: false, error: 'No printer configured' };
+      }
+
+      setIsPrinting(true);
+
+      try {
+        const printerName =
+          printerType === 'thermal' ? thermalPrinterName : desktopPrinterName;
+
+        const result = await window.electronAPI.print.printKitchenOrder({
+          order,
+          printerName: printerName || '',
+          paperWidth: printerType === 'thermal' ? thermalPaperWidth : '80mm',
+          copies: 1,
+          storeName: deviceConfig?.storeName,
+          branchName: deviceConfig?.branchName,
+        });
+
+        return result;
+      } catch (error) {
+        console.error('Kitchen order print error:', error);
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Kitchen order print failed',
+        };
+      } finally {
+        setIsPrinting(false);
+      }
+    },
+    [
+      isConfigured,
+      printerType,
+      thermalPrinterName,
+      desktopPrinterName,
+      thermalPaperWidth,
+      deviceConfig,
+    ]
+  );
+
   return {
     printReceipt,
+    printKitchenOrder,
     isPrinting,
     isConfigured,
   };

@@ -8,6 +8,8 @@ interface PrintState extends PrintSettings {
   setThermalPaperWidth: (width: ThermalPaperWidth) => void;
   setDesktopPrinterName: (name: string | null) => void;
   setAutoPrintAfterPayment: (enabled: boolean) => void;
+  setAutoPrintKitchenAfterOrder: (enabled: boolean) => void;
+  setAutoPrintKitchenAfterPayment: (enabled: boolean) => void;
   setPrintCopies: (copies: number) => void;
   setUsePrintDialog: (enabled: boolean) => void;
   setUseRawPrinting: (enabled: boolean) => void;
@@ -20,6 +22,8 @@ const defaultSettings: PrintSettings = {
   thermalPaperWidth: '80mm',
   desktopPrinterName: null,
   autoPrintAfterPayment: false,
+  autoPrintKitchenAfterOrder: false,
+  autoPrintKitchenAfterPayment: false,
   printCopies: 1,
   usePrintDialog: false,
   useRawPrinting: true, // Use raw ESC/POS (recommended for thermal printers)
@@ -35,6 +39,8 @@ export const usePrintStore = create<PrintState>()(
       setThermalPaperWidth: (width) => set({ thermalPaperWidth: width }),
       setDesktopPrinterName: (name) => set({ desktopPrinterName: name }),
       setAutoPrintAfterPayment: (enabled) => set({ autoPrintAfterPayment: enabled }),
+      setAutoPrintKitchenAfterOrder: (enabled) => set({ autoPrintKitchenAfterOrder: enabled }),
+      setAutoPrintKitchenAfterPayment: (enabled) => set({ autoPrintKitchenAfterPayment: enabled }),
       setPrintCopies: (copies) => set({ printCopies: Math.max(1, Math.min(5, copies)) }),
       setUsePrintDialog: (enabled) => set({ usePrintDialog: enabled }),
       setUseRawPrinting: (enabled) => set({ useRawPrinting: enabled }),

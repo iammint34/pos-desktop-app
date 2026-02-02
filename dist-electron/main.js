@@ -50,7 +50,7 @@ function generateReceiptHtml(options) {
     isThermal,
     birConfig
   } = options;
-  const widthPx = paperWidth === "58mm" ? 200 : paperWidth === "80mm" ? 280 : 400;
+  const widthPx = paperWidth === "58mm" ? 200 : paperWidth === "80mm" ? 420 : 400;
   const fontSize = isThermal ? "12px" : "14px";
   const fontFamily = isThermal ? "'Courier New', Courier, monospace" : "Arial, sans-serif";
   const activeItems = order.orderItems.filter((item) => !item.isVoided);
@@ -68,84 +68,88 @@ function generateReceiptHtml(options) {
         font-family: ${fontFamily};
         font-size: ${fontSize};
         width: ${widthPx}px;
-        padding: ${isThermal ? "8px" : "20px"};
+        padding: ${isThermal ? "0" : "20px"};
+        margin: 0;
         background: white;
         color: black;
       }
       .header {
         text-align: center;
-        margin-bottom: ${isThermal ? "8px" : "16px"};
+        margin-bottom: ${isThermal ? "4px" : "16px"};
         border-bottom: 1px dashed #000;
-        padding-bottom: ${isThermal ? "8px" : "12px"};
+        padding-bottom: ${isThermal ? "4px" : "12px"};
       }
       .store-name {
         font-size: ${isThermal ? "16px" : "20px"};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .branch-name {
         font-size: ${isThermal ? "12px" : "14px"};
-        margin-bottom: 2px;
+        margin-bottom: 1px;
       }
       .store-address {
         font-size: ${isThermal ? "10px" : "12px"};
         color: #333;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .bir-info {
         font-size: ${isThermal ? "10px" : "12px"};
-        margin-top: 6px;
+        margin-top: 3px;
       }
       .vat-status {
         font-size: ${isThermal ? "11px" : "13px"};
         font-weight: bold;
-        margin-top: 4px;
+        margin-top: 2px;
       }
       .order-info {
-        margin-bottom: ${isThermal ? "8px" : "12px"};
-        padding-bottom: ${isThermal ? "8px" : "12px"};
+        margin-bottom: ${isThermal ? "4px" : "12px"};
+        padding-bottom: ${isThermal ? "4px" : "12px"};
         border-bottom: 1px dashed #000;
       }
       .order-info-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         font-size: ${isThermal ? "11px" : "13px"};
       }
       .invoice-number {
         font-size: ${isThermal ? "14px" : "16px"};
         font-weight: bold;
         text-align: center;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .order-number {
         font-size: ${isThermal ? "12px" : "14px"};
         text-align: center;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
       }
       .customer-section {
-        margin-top: 8px;
-        padding-top: 8px;
+        margin-top: 4px;
+        padding-top: 4px;
         border-top: 1px solid #ddd;
       }
       .section-title {
         font-size: ${isThermal ? "10px" : "12px"};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .items-table {
         width: 100%;
-        margin-bottom: ${isThermal ? "8px" : "12px"};
+        margin-bottom: ${isThermal ? "4px" : "12px"};
         border-collapse: collapse;
       }
       .items-table th {
-        text-align: left;
+        text-align: center;
         font-size: ${isThermal ? "10px" : "12px"};
         border-bottom: 1px solid #000;
-        padding: 2px 0;
+        padding: 1px 0;
+      }
+      .items-table th.price {
+        text-align: right;
       }
       .items-table td {
-        padding: ${isThermal ? "2px 0" : "4px 0"};
+        padding: ${isThermal ? "1px 0" : "4px 0"};
         vertical-align: top;
         font-size: ${isThermal ? "11px" : "13px"};
       }
@@ -169,8 +173,8 @@ function generateReceiptHtml(options) {
         color: #666;
       }
       .discounts {
-        margin-bottom: ${isThermal ? "8px" : "12px"};
-        padding-top: ${isThermal ? "4px" : "8px"};
+        margin-bottom: ${isThermal ? "4px" : "12px"};
+        padding-top: ${isThermal ? "2px" : "8px"};
         border-top: 1px dashed #000;
       }
       .discount-row {
@@ -181,87 +185,87 @@ function generateReceiptHtml(options) {
       }
       .totals {
         border-top: 1px dashed #000;
-        padding-top: ${isThermal ? "8px" : "12px"};
-        margin-bottom: ${isThermal ? "8px" : "12px"};
+        padding-top: ${isThermal ? "4px" : "12px"};
+        margin-bottom: ${isThermal ? "4px" : "12px"};
       }
       .totals-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         font-size: ${isThermal ? "11px" : "13px"};
       }
       .totals-row.grand-total {
         font-size: ${isThermal ? "14px" : "18px"};
         font-weight: bold;
-        margin-top: ${isThermal ? "4px" : "8px"};
-        padding-top: ${isThermal ? "4px" : "8px"};
+        margin-top: ${isThermal ? "2px" : "8px"};
+        padding-top: ${isThermal ? "2px" : "8px"};
         border-top: 1px solid #000;
       }
       .vat-breakdown {
         border-top: 1px dashed #000;
-        padding-top: ${isThermal ? "8px" : "12px"};
-        margin-bottom: ${isThermal ? "8px" : "12px"};
+        padding-top: ${isThermal ? "4px" : "12px"};
+        margin-bottom: ${isThermal ? "4px" : "12px"};
       }
       .vat-breakdown-title {
         font-size: ${isThermal ? "11px" : "13px"};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .vat-row {
         display: flex;
         justify-content: space-between;
         font-size: ${isThermal ? "10px" : "12px"};
-        margin-bottom: 2px;
+        margin-bottom: 1px;
       }
       .payment-info {
         border-top: 1px dashed #000;
-        padding-top: ${isThermal ? "8px" : "12px"};
-        margin-bottom: ${isThermal ? "8px" : "12px"};
+        padding-top: ${isThermal ? "4px" : "12px"};
+        margin-bottom: ${isThermal ? "4px" : "12px"};
       }
       .payment-title {
         font-size: ${isThermal ? "11px" : "13px"};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .payment-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         font-size: ${isThermal ? "11px" : "13px"};
       }
       .change-due {
         font-weight: bold;
         font-size: ${isThermal ? "13px" : "15px"};
         background: #f0f0f0;
-        padding: 4px;
-        margin-top: 4px;
+        padding: 2px;
+        margin-top: 2px;
       }
       .footer {
         text-align: center;
-        margin-top: ${isThermal ? "12px" : "20px"};
-        padding-top: ${isThermal ? "8px" : "12px"};
+        margin-top: ${isThermal ? "6px" : "20px"};
+        padding-top: ${isThermal ? "4px" : "12px"};
         border-top: 1px dashed #000;
       }
       .ptu-info {
         font-size: ${isThermal ? "9px" : "11px"};
         color: #666;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
       }
       .bir-statement {
         font-size: ${isThermal ? "10px" : "12px"};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .system-generated {
         font-size: ${isThermal ? "9px" : "11px"};
         color: #666;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
       }
       .footer-message {
         font-size: ${isThermal ? "12px" : "14px"};
         font-weight: bold;
-        margin-bottom: 4px;
-        padding-top: 8px;
+        margin-bottom: 2px;
+        padding-top: 4px;
         border-top: 1px solid #ddd;
       }
       .footer-sub {
@@ -10396,7 +10400,10 @@ async function sendRawToPrinter(printerName, data) {
   }
 }
 const { printer: Printer, types: PrinterTypes } = ThermalPrinter;
-const PRINTER_WIDTH = 32;
+const PRINTER_WIDTH = {
+  "58mm": 32,
+  "80mm": 48
+};
 function formatCurrency(amount) {
   return Number(amount || 0).toFixed(2);
 }
@@ -10523,6 +10530,7 @@ class ThermalPrinter58mm {
 async function printReceipt$1(options) {
   const {
     order,
+    paperWidth = "80mm",
     printerName,
     storeName = "Store",
     branchName,
@@ -10533,10 +10541,11 @@ async function printReceipt$1(options) {
   console.log("[DEBUG thermalPrinter] printReceipt called with birConfig:", JSON.stringify(birConfig, null, 2));
   const hasBirConfig = !!birConfig;
   const isVatRegistered = (birConfig == null ? void 0 : birConfig.isVatRegistered) ?? true;
-  console.log("[DEBUG thermalPrinter] hasBirConfig:", hasBirConfig, "isVatRegistered:", isVatRegistered);
+  const width = PRINTER_WIDTH[paperWidth] || 48;
+  console.log("[DEBUG thermalPrinter] hasBirConfig:", hasBirConfig, "isVatRegistered:", isVatRegistered, "width:", width);
   const transactionDate = order.closedAt || order.createdAt;
   try {
-    const printer2 = new ThermalPrinter58mm(printerName, PRINTER_WIDTH);
+    const printer2 = new ThermalPrinter58mm(printerName, width);
     printer2.clear();
     printer2.alignCenter();
     printer2.bold(true);
@@ -10616,9 +10625,10 @@ async function printReceipt$1(options) {
     printer2.drawLine();
     const orderItems = order.orderItems || [];
     const activeItems = orderItems.filter((item) => !item.isVoided);
+    const maxNameLen = Math.max(width - 15, 18);
     for (const item of activeItems) {
       const qty = item.quantity || 1;
-      const name = (item.itemName || "Item").substring(0, 18);
+      const name = (item.itemName || "Item").substring(0, maxNameLen);
       const price = formatCurrency(item.totalPrice);
       printer2.leftRight(`${qty} ${name}`, price);
       if (qty > 1) {
@@ -10629,7 +10639,7 @@ async function printReceipt$1(options) {
     const discounts = order.discounts || [];
     if (discounts.length > 0) {
       for (const discount of discounts) {
-        printer2.leftRight(discount.discountName.substring(0, 18), `-${formatCurrency(discount.discountAmount)}`);
+        printer2.leftRight(discount.discountName.substring(0, maxNameLen), `-${formatCurrency(discount.discountAmount)}`);
       }
       printer2.drawLine();
     }
@@ -10719,8 +10729,9 @@ async function printReceipt$1(options) {
   }
 }
 async function testPrint$1(printerName, paperWidth = "58mm") {
+  const width = PRINTER_WIDTH[paperWidth] || 32;
   try {
-    const printer2 = new ThermalPrinter58mm(printerName, PRINTER_WIDTH);
+    const printer2 = new ThermalPrinter58mm(printerName, width);
     printer2.clear();
     printer2.alignCenter();
     printer2.bold(true);
@@ -10731,7 +10742,7 @@ async function testPrint$1(printerName, paperWidth = "58mm") {
     printer2.println("working correctly!");
     printer2.newLine();
     printer2.drawLine();
-    printer2.leftRight("Width:", `${PRINTER_WIDTH} chars`);
+    printer2.leftRight("Width:", `${width} chars`);
     printer2.leftRight("Paper:", paperWidth);
     printer2.drawLine();
     printer2.newLine(3);
@@ -10743,6 +10754,83 @@ async function testPrint$1(printerName, paperWidth = "58mm") {
     return {
       success: false,
       error: error instanceof Error ? error.message : "Test print failed"
+    };
+  }
+}
+async function printKitchenOrder$1(options) {
+  const {
+    order,
+    paperWidth = "80mm",
+    printerName,
+    storeName,
+    branchName
+  } = options;
+  const width = PRINTER_WIDTH[paperWidth] || 48;
+  try {
+    const printer2 = new ThermalPrinter58mm(printerName, width);
+    printer2.clear();
+    printer2.alignCenter();
+    printer2.bold(true);
+    printer2.setTextSize(1, 1);
+    printer2.println("** KITCHEN **");
+    printer2.setTextNormal();
+    printer2.bold(false);
+    printer2.newLine();
+    printer2.bold(true);
+    printer2.setTextSize(1, 1);
+    printer2.println(`#${order.orderNumber || "???"}`);
+    printer2.setTextNormal();
+    printer2.bold(false);
+    printer2.drawLine("=");
+    printer2.alignCenter();
+    printer2.bold(true);
+    printer2.println(formatOrderType(order.orderType));
+    printer2.bold(false);
+    printer2.newLine();
+    printer2.alignLeft();
+    printer2.println(`Time: ${formatTime(order.createdAt)}`);
+    printer2.println(`Date: ${formatDate(order.createdAt)}`);
+    if (order.customerName) {
+      printer2.println(`Customer: ${order.customerName}`);
+    }
+    printer2.drawLine("=");
+    printer2.alignCenter();
+    printer2.bold(true);
+    printer2.println("ITEMS");
+    printer2.bold(false);
+    printer2.drawLine();
+    const orderItems = order.orderItems || [];
+    const activeItems = orderItems.filter((item) => !item.isVoided);
+    const maxNameLen = Math.max(width - 8, 20);
+    printer2.alignLeft();
+    for (const item of activeItems) {
+      const qty = item.quantity || 1;
+      const name = (item.itemName || "Item").substring(0, maxNameLen);
+      printer2.newLine();
+      printer2.bold(true);
+      printer2.println(`[ ] ${qty}x ${name}`);
+      printer2.bold(false);
+    }
+    printer2.newLine();
+    printer2.drawLine("=");
+    printer2.alignCenter();
+    printer2.println(`Total Items: ${activeItems.length}`);
+    printer2.println(`Qty: ${activeItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}`);
+    if (storeName) {
+      printer2.newLine();
+      printer2.println(storeName);
+      if (branchName) {
+        printer2.println(branchName);
+      }
+    }
+    printer2.newLine(3);
+    printer2.cut(true);
+    return await printer2.execute();
+  } catch (error) {
+    console.error("Kitchen order print error:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Kitchen order print failed"
     };
   }
 }
@@ -11129,6 +11217,43 @@ async function testPrintWithDialog(mainWindow2, printerName, printerType2, order
     };
   }
 }
+async function printKitchenOrder(options) {
+  const {
+    order,
+    printerName,
+    paperWidth = "80mm",
+    copies = 1,
+    storeName,
+    branchName
+  } = options;
+  if (!printerName) {
+    return { success: false, error: "No printer configured" };
+  }
+  console.log(`Printing kitchen order to: ${printerName}`);
+  try {
+    for (let i = 0; i < copies; i++) {
+      console.log(`Printing kitchen order copy ${i + 1}/${copies}...`);
+      const result = await printKitchenOrder$1({
+        order,
+        paperWidth,
+        printerName,
+        storeName,
+        branchName
+      });
+      if (!result.success) {
+        return result;
+      }
+    }
+    console.log("Kitchen order print completed successfully");
+    return { success: true };
+  } catch (error) {
+    console.error("Kitchen order print error:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Kitchen order print failed"
+    };
+  }
+}
 const __filename$1 = fileURLToPath(import.meta.url);
 const __dirname$1 = path__default.dirname(__filename$1);
 let mainWindow = null;
@@ -11224,6 +11349,9 @@ ipcMain.handle("print:printReceipt", async (_event, options) => {
 ipcMain.handle("print:testPrint", async (_event, printerName, printerType2, showDialog = false, useRawPrinting = false) => {
   if (!mainWindow) return { success: false, error: "No main window" };
   return testPrint(mainWindow, printerName, printerType2, showDialog, useRawPrinting);
+});
+ipcMain.handle("print:printKitchenOrder", async (_event, options) => {
+  return printKitchenOrder(options);
 });
 ipcMain.handle("display:getAvailableDisplays", () => {
   const displays = screen.getAllDisplays();

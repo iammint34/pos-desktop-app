@@ -17,17 +17,18 @@ import ShiftStatusBar from './ShiftStatusBar';
 import ShiftOpenModal from './ShiftOpenModal';
 import ShiftCloseModal from './ShiftCloseModal';
 import CashDrawerPanel from './CashDrawerPanel';
+import { POS_PERMISSIONS } from '@/constants/permissions';
 
 const navItems = [
   { path: '/', icon: ShoppingCart, label: 'New Order' },
-  { path: '/orders', icon: ClipboardList, label: 'Orders' },
-  { path: '/reports', icon: BarChart3, label: 'Reports' },
+  { path: '/orders', icon: ClipboardList, label: 'Orders', permission: POS_PERMISSIONS.VIEW_ORDERS_HISTORY },
+  { path: '/reports', icon: BarChart3, label: 'Reports', permission: POS_PERMISSIONS.VIEW_REPORTS },
   { path: '/settings', icon: Settings, label: 'Settings' },
 ];
 
 export default function Layout() {
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
+  const { user, logout, hasPermission } = useAuthStore();
   const { deviceConfig, isOnline, syncStatus } = useDeviceStore();
   const { currentShift, fetchCurrentShift } = useShiftStore();
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -127,7 +128,9 @@ export default function Layout() {
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar Navigation */}
         <nav className="w-20 bg-white border-r border-gray-200 flex flex-col items-center py-4 gap-2 flex-shrink-0">
-          {navItems.map((item) => (
+          {navItems
+            .filter((item) => !item.permission || hasPermission(item.permission))
+            .map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -146,7 +149,7 @@ export default function Layout() {
           ))}
 
           {/* Cash Drawer Button */}
-          {currentShift && (
+          {currentShift && hasPermission(POS_PERMISSIONS.OPEN_CASH_DRAWER) && (
             <button
               onClick={() => setShowCashDrawer(true)}
               className="w-16 h-16 flex flex-col items-center justify-center rounded-xl transition-all text-gray-500 hover:bg-gray-100"

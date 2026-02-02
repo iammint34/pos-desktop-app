@@ -44,6 +44,15 @@ interface PrintResult {
   error?: string;
 }
 
+interface PrintKitchenOrderOptions {
+  order: unknown;
+  printerName: string;
+  paperWidth?: '58mm' | '80mm';
+  copies?: number;
+  storeName?: string;
+  branchName?: string;
+}
+
 // Display types for IPC
 interface DisplayInfo {
   id: number;
@@ -78,6 +87,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('print:printReceipt', options),
     testPrint: (printerName: string, printerType: 'thermal' | 'desktop', showDialog: boolean = false, useRawPrinting: boolean = false): Promise<PrintResult> =>
       ipcRenderer.invoke('print:testPrint', printerName, printerType, showDialog, useRawPrinting),
+    printKitchenOrder: (options: PrintKitchenOrderOptions): Promise<PrintResult> =>
+      ipcRenderer.invoke('print:printKitchenOrder', options),
   },
 
   // Customer Display APIs
@@ -145,6 +156,14 @@ declare global {
           useRawPrinting?: boolean;
         }) => Promise<PrintResult>;
         testPrint: (printerName: string, printerType: 'thermal' | 'desktop', showDialog?: boolean, useRawPrinting?: boolean) => Promise<PrintResult>;
+        printKitchenOrder: (options: {
+          order: unknown;
+          printerName: string;
+          paperWidth?: '58mm' | '80mm';
+          copies?: number;
+          storeName?: string;
+          branchName?: string;
+        }) => Promise<PrintResult>;
       };
       display: {
         getAvailableDisplays: () => Promise<DisplayInfo[]>;

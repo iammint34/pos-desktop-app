@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
   Eye,
@@ -9,11 +9,17 @@ import {
   XCircle,
   Pause,
   Printer,
-  Loader2
+  Loader2,
+  ChefHat,
+  Ban,
+  RotateCcw,
 } from 'lucide-react';
 import { ordersApi } from '@/api';
-import type { Order, OrderStatus } from '@/types';
+import type { Order, OrderItem, OrderStatus } from '@/types';
 import { usePrintReceipt } from '@/hooks/usePrintReceipt';
+import VoidItemModal from '@/components/VoidItemModal';
+import VoidOrderModal from '@/components/VoidOrderModal';
+import RefundModal from '@/components/RefundModal';
 import clsx from 'clsx';
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
@@ -24,19 +30,28 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: R
 };
 
 export default function OrdersPage() {
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [page, setPage] = useState(1);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
 
-  const { printReceipt, isConfigured } = usePrintReceipt();
+  const { printReceipt, printKitchenOrder, isConfigured } = usePrintReceipt();
+  const [printingKitchenOrderId, setPrintingKitchenOrderId] = useState<string | null>(null);
 
   const handlePrintReceipt = async (order: Order) => {
     if (!isConfigured) return;
     setPrintingOrderId(order.id);
     await printReceipt(order);
     setPrintingOrderId(null);
+  };
+
+  const handlePrintKitchenOrder = async (order: Order) => {
+    if (!isConfigured) return;
+    setPrintingKitchenOrderId(order.id);
+    await printKitchenOrder(order);
+    setPrintingKitchenOrderId(null);
   };
 
   const { data, isLoading } = useQuery({
@@ -163,6 +178,20 @@ export default function OrdersPage() {
                       >
                         <Eye className="w-4 h-4" />
                       </button>
+                      {isConfigured && (
+                        <button
+                          onClick={() => handlePrintKitchenOrder(order)}
+                          disabled={printingKitchenOrderId === order.id}
+                          className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors disabled:opacity-50"
+                          title="Print Kitchen Order"
+                        >
+                          {printingKitchenOrderId === order.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <ChefHat className="w-4 h-4" />
+                          )}
+                        </button>
+                      )}
                       {isConfigured && order.status === 'COMPLETED' && (
                         <button
                           onClick={() => handlePrintReceipt(order)}
@@ -219,25 +248,51 @@ export default function OrdersPage() {
 
       {/* Order Detail Modal */}
       {selectedOrder && (
-        <OrderDetailModal order={selectedOrder} onClose={() => setSelectedOrder(null)} />
+        <OrderDetailModal
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          onRefresh={() => {
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['today-summary'] });
+          }}
+        />
       )}
     </div>
   );
 }
 
-function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => void }) {
+function OrderDetailModal({
+  order,
+  onClose,
+  onRefresh,
+}: {
+  order: Order;
+  onClose: () => void;
+  onRefresh: () => void;
+}) {
   const statusConfig = STATUS_CONFIG[order.status];
   const StatusIcon = statusConfig.icon;
   const TITLE_BAR_HEIGHT = 40;
   const [isPrinting, setIsPrinting] = useState(false);
+  const [isPrintingKitchen, setIsPrintingKitchen] = useState(false);
+  const [showVoidOrder, setShowVoidOrder] = useState(false);
+  const [showRefund, setShowRefund] = useState(false);
+  const [voidingItem, setVoidingItem] = useState<OrderItem | null>(null);
 
-  const { printReceipt, isConfigured } = usePrintReceipt();
+  const { printReceipt, printKitchenOrder, isConfigured } = usePrintReceipt();
 
   const handlePrint = async () => {
     if (!isConfigured) return;
     setIsPrinting(true);
     await printReceipt(order);
     setIsPrinting(false);
+  };
+
+  const handlePrintKitchen = async () => {
+    if (!isConfigured) return;
+    setIsPrintingKitchen(true);
+    await printKitchenOrder(order);
+    setIsPrintingKitchen(false);
   };
 
   return (
@@ -298,16 +353,34 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
                   key={item.id}
                   className={clsx(
                     'flex justify-between items-center p-3 bg-gray-50 rounded-lg',
-                    item.isVoided && 'opacity-50 line-through'
+                    item.isVoided && 'opacity-50'
                   )}
                 >
-                  <div>
+                  <div className={clsx(item.isVoided && 'line-through')}>
                     <p className="font-medium">{item.itemName}</p>
                     <p className="text-sm text-gray-500">
                       ₱{Number(item.unitPrice).toFixed(2)} x {item.quantity}
                     </p>
+                    {item.isVoided && (
+                      <p className="text-xs text-red-500 mt-1">
+                        Voided{item.voidReason ? `: ${item.voidReason}` : ''}
+                      </p>
+                    )}
                   </div>
-                  <p className="font-medium">₱{Number(item.totalPrice).toFixed(2)}</p>
+                  <div className="flex items-center gap-2">
+                    <p className={clsx('font-medium', item.isVoided && 'line-through')}>
+                      ₱{Number(item.totalPrice).toFixed(2)}
+                    </p>
+                    {!item.isVoided && order.status !== 'VOIDED' && (
+                      <button
+                        onClick={() => setVoidingItem(item)}
+                        className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors"
+                        title="Void Item"
+                      >
+                        <Ban className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -358,12 +431,53 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
           )}
         </div>
 
-        <div className="p-4 border-t flex gap-3">
+        <div className="p-4 border-t flex flex-wrap gap-3">
+          {/* Void Order - only for non-voided orders */}
+          {order.status !== 'VOIDED' && (
+            <button
+              onClick={() => setShowVoidOrder(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors"
+            >
+              <Ban className="w-4 h-4" />
+              Void Order
+            </button>
+          )}
+
+          {/* Refund - only for completed orders with payments */}
+          {order.status === 'COMPLETED' && order.payments && order.payments.length > 0 && (
+            <button
+              onClick={() => setShowRefund(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2 border border-orange-300 text-orange-600 rounded-lg hover:bg-orange-50 transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Refund
+            </button>
+          )}
+
+          {isConfigured && (
+            <button
+              onClick={handlePrintKitchen}
+              disabled={isPrintingKitchen}
+              className="flex items-center justify-center gap-2 px-4 py-2 border border-orange-300 text-orange-600 rounded-lg hover:bg-orange-50 transition-colors"
+            >
+              {isPrintingKitchen ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Printing...
+                </>
+              ) : (
+                <>
+                  <ChefHat className="w-4 h-4" />
+                  Kitchen
+                </>
+              )}
+            </button>
+          )}
           {isConfigured && order.status === 'COMPLETED' && (
             <button
               onClick={handlePrint}
               disabled={isPrinting}
-              className="btn-primary flex-1 flex items-center justify-center gap-2"
+              className="btn-primary flex items-center justify-center gap-2"
             >
               {isPrinting ? (
                 <>
@@ -373,7 +487,7 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
               ) : (
                 <>
                   <Printer className="w-4 h-4" />
-                  Reprint Receipt
+                  Reprint
                 </>
               )}
             </button>
@@ -382,6 +496,44 @@ function OrderDetailModal({ order, onClose }: { order: Order; onClose: () => voi
             Close
           </button>
         </div>
+
+        {/* Void Item Modal */}
+        {voidingItem && (
+          <VoidItemModal
+            orderId={order.id}
+            item={voidingItem}
+            onClose={() => setVoidingItem(null)}
+            onSuccess={() => {
+              setVoidingItem(null);
+              onRefresh();
+            }}
+          />
+        )}
+
+        {/* Void Order Modal */}
+        {showVoidOrder && (
+          <VoidOrderModal
+            order={order}
+            onClose={() => setShowVoidOrder(false)}
+            onSuccess={() => {
+              setShowVoidOrder(false);
+              onRefresh();
+              onClose();
+            }}
+          />
+        )}
+
+        {/* Refund Modal */}
+        {showRefund && (
+          <RefundModal
+            order={order}
+            onClose={() => setShowRefund(false)}
+            onSuccess={() => {
+              setShowRefund(false);
+              onRefresh();
+            }}
+          />
+        )}
       </div>
     </div>
   );

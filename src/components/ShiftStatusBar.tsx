@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Clock, User, DollarSign, PlayCircle, StopCircle } from 'lucide-react';
 import { useShiftStore, useAuthStore } from '@/store';
+import { POS_PERMISSIONS } from '@/constants/permissions';
 
 interface ShiftStatusBarProps {
   onOpenShift: () => void;
@@ -24,7 +25,7 @@ export default function ShiftStatusBar({ onOpenShift, onCloseShift }: ShiftStatu
 
     return () => clearInterval(interval);
   }, [currentShift?.id, refreshSummary]);
-  const { user } = useAuthStore();
+  const { user, hasPermission } = useAuthStore();
 
   const formatTime = (dateString: string) => {
     return new Date(dateString).toLocaleTimeString([], {
@@ -104,13 +105,15 @@ export default function ShiftStatusBar({ onOpenShift, onCloseShift }: ShiftStatu
           </div>
         </div>
 
-        <button
-          onClick={onCloseShift}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors"
-        >
-          <StopCircle className="w-4 h-4" />
-          End Shift
-        </button>
+        {hasPermission(POS_PERMISSIONS.CLOSE_SHIFT) && (
+          <button
+            onClick={onCloseShift}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors"
+          >
+            <StopCircle className="w-4 h-4" />
+            End Shift
+          </button>
+        )}
       </div>
     </div>
   );

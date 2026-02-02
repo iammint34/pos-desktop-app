@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getAvailablePrinters, printReceipt, testPrint } from './printService';
+import { getAvailablePrinters, printReceipt, testPrint, printKitchenOrder } from './printService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -125,6 +125,10 @@ ipcMain.handle('print:printReceipt', async (_event, options) => {
 ipcMain.handle('print:testPrint', async (_event, printerName: string, printerType: 'thermal' | 'desktop', showDialog: boolean = false, useRawPrinting: boolean = false) => {
   if (!mainWindow) return { success: false, error: 'No main window' };
   return testPrint(mainWindow, printerName, printerType, showDialog, useRawPrinting);
+});
+
+ipcMain.handle('print:printKitchenOrder', async (_event, options) => {
+  return printKitchenOrder(options);
 });
 
 // Customer Display IPC handlers

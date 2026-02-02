@@ -123,7 +123,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
     birConfig,
   } = options;
 
-  const widthPx = paperWidth === '58mm' ? 200 : paperWidth === '80mm' ? 280 : 400;
+  const widthPx = paperWidth === '58mm' ? 200 : paperWidth === '80mm' ? 420 : 400;
   const fontSize = isThermal ? '12px' : '14px';
   const fontFamily = isThermal ? "'Courier New', Courier, monospace" : 'Arial, sans-serif';
 
@@ -143,84 +143,88 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         font-family: ${fontFamily};
         font-size: ${fontSize};
         width: ${widthPx}px;
-        padding: ${isThermal ? '8px' : '20px'};
+        padding: ${isThermal ? '0' : '20px'};
+        margin: 0;
         background: white;
         color: black;
       }
       .header {
         text-align: center;
-        margin-bottom: ${isThermal ? '8px' : '16px'};
+        margin-bottom: ${isThermal ? '4px' : '16px'};
         border-bottom: 1px dashed #000;
-        padding-bottom: ${isThermal ? '8px' : '12px'};
+        padding-bottom: ${isThermal ? '4px' : '12px'};
       }
       .store-name {
         font-size: ${isThermal ? '16px' : '20px'};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .branch-name {
         font-size: ${isThermal ? '12px' : '14px'};
-        margin-bottom: 2px;
+        margin-bottom: 1px;
       }
       .store-address {
         font-size: ${isThermal ? '10px' : '12px'};
         color: #333;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .bir-info {
         font-size: ${isThermal ? '10px' : '12px'};
-        margin-top: 6px;
+        margin-top: 3px;
       }
       .vat-status {
         font-size: ${isThermal ? '11px' : '13px'};
         font-weight: bold;
-        margin-top: 4px;
+        margin-top: 2px;
       }
       .order-info {
-        margin-bottom: ${isThermal ? '8px' : '12px'};
-        padding-bottom: ${isThermal ? '8px' : '12px'};
+        margin-bottom: ${isThermal ? '4px' : '12px'};
+        padding-bottom: ${isThermal ? '4px' : '12px'};
         border-bottom: 1px dashed #000;
       }
       .order-info-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         font-size: ${isThermal ? '11px' : '13px'};
       }
       .invoice-number {
         font-size: ${isThermal ? '14px' : '16px'};
         font-weight: bold;
         text-align: center;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .order-number {
         font-size: ${isThermal ? '12px' : '14px'};
         text-align: center;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
       }
       .customer-section {
-        margin-top: 8px;
-        padding-top: 8px;
+        margin-top: 4px;
+        padding-top: 4px;
         border-top: 1px solid #ddd;
       }
       .section-title {
         font-size: ${isThermal ? '10px' : '12px'};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .items-table {
         width: 100%;
-        margin-bottom: ${isThermal ? '8px' : '12px'};
+        margin-bottom: ${isThermal ? '4px' : '12px'};
         border-collapse: collapse;
       }
       .items-table th {
-        text-align: left;
+        text-align: center;
         font-size: ${isThermal ? '10px' : '12px'};
         border-bottom: 1px solid #000;
-        padding: 2px 0;
+        padding: 1px 0;
+      }
+      .items-table th.price {
+        text-align: right;
       }
       .items-table td {
-        padding: ${isThermal ? '2px 0' : '4px 0'};
+        padding: ${isThermal ? '1px 0' : '4px 0'};
         vertical-align: top;
         font-size: ${isThermal ? '11px' : '13px'};
       }
@@ -244,8 +248,8 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         color: #666;
       }
       .discounts {
-        margin-bottom: ${isThermal ? '8px' : '12px'};
-        padding-top: ${isThermal ? '4px' : '8px'};
+        margin-bottom: ${isThermal ? '4px' : '12px'};
+        padding-top: ${isThermal ? '2px' : '8px'};
         border-top: 1px dashed #000;
       }
       .discount-row {
@@ -256,87 +260,87 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
       }
       .totals {
         border-top: 1px dashed #000;
-        padding-top: ${isThermal ? '8px' : '12px'};
-        margin-bottom: ${isThermal ? '8px' : '12px'};
+        padding-top: ${isThermal ? '4px' : '12px'};
+        margin-bottom: ${isThermal ? '4px' : '12px'};
       }
       .totals-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         font-size: ${isThermal ? '11px' : '13px'};
       }
       .totals-row.grand-total {
         font-size: ${isThermal ? '14px' : '18px'};
         font-weight: bold;
-        margin-top: ${isThermal ? '4px' : '8px'};
-        padding-top: ${isThermal ? '4px' : '8px'};
+        margin-top: ${isThermal ? '2px' : '8px'};
+        padding-top: ${isThermal ? '2px' : '8px'};
         border-top: 1px solid #000;
       }
       .vat-breakdown {
         border-top: 1px dashed #000;
-        padding-top: ${isThermal ? '8px' : '12px'};
-        margin-bottom: ${isThermal ? '8px' : '12px'};
+        padding-top: ${isThermal ? '4px' : '12px'};
+        margin-bottom: ${isThermal ? '4px' : '12px'};
       }
       .vat-breakdown-title {
         font-size: ${isThermal ? '11px' : '13px'};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .vat-row {
         display: flex;
         justify-content: space-between;
         font-size: ${isThermal ? '10px' : '12px'};
-        margin-bottom: 2px;
+        margin-bottom: 1px;
       }
       .payment-info {
         border-top: 1px dashed #000;
-        padding-top: ${isThermal ? '8px' : '12px'};
-        margin-bottom: ${isThermal ? '8px' : '12px'};
+        padding-top: ${isThermal ? '4px' : '12px'};
+        margin-bottom: ${isThermal ? '4px' : '12px'};
       }
       .payment-title {
         font-size: ${isThermal ? '11px' : '13px'};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .payment-row {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         font-size: ${isThermal ? '11px' : '13px'};
       }
       .change-due {
         font-weight: bold;
         font-size: ${isThermal ? '13px' : '15px'};
         background: #f0f0f0;
-        padding: 4px;
-        margin-top: 4px;
+        padding: 2px;
+        margin-top: 2px;
       }
       .footer {
         text-align: center;
-        margin-top: ${isThermal ? '12px' : '20px'};
-        padding-top: ${isThermal ? '8px' : '12px'};
+        margin-top: ${isThermal ? '6px' : '20px'};
+        padding-top: ${isThermal ? '4px' : '12px'};
         border-top: 1px dashed #000;
       }
       .ptu-info {
         font-size: ${isThermal ? '9px' : '11px'};
         color: #666;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
       }
       .bir-statement {
         font-size: ${isThermal ? '10px' : '12px'};
         font-weight: bold;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
       }
       .system-generated {
         font-size: ${isThermal ? '9px' : '11px'};
         color: #666;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
       }
       .footer-message {
         font-size: ${isThermal ? '12px' : '14px'};
         font-weight: bold;
-        margin-bottom: 4px;
-        padding-top: 8px;
+        margin-bottom: 2px;
+        padding-top: 4px;
         border-top: 1px solid #ddd;
       }
       .footer-sub {

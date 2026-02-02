@@ -21,7 +21,11 @@ const { printer: Printer, types: PrinterTypes } = ThermalPrinter;
 // CONFIGURATION
 // ============================================================
 
-const PRINTER_WIDTH = 32; // Characters per line for 58mm printer
+// Characters per line by paper width
+const PRINTER_WIDTH = {
+  '58mm': 32,
+  '80mm': 48,
+};
 
 // ============================================================
 // TYPE DEFINITIONS
@@ -270,6 +274,7 @@ class ThermalPrinter58mm {
 export async function printReceipt(options: ReceiptOptions): Promise<PrintResult> {
   const {
     order,
+    paperWidth = '80mm',
     printerName,
     storeName = 'Store',
     branchName,
@@ -282,11 +287,12 @@ export async function printReceipt(options: ReceiptOptions): Promise<PrintResult
 
   const hasBirConfig = !!birConfig;
   const isVatRegistered = birConfig?.isVatRegistered ?? true;
-  console.log('[DEBUG thermalPrinter] hasBirConfig:', hasBirConfig, 'isVatRegistered:', isVatRegistered);
+  const width = PRINTER_WIDTH[paperWidth] || 48;
+  console.log('[DEBUG thermalPrinter] hasBirConfig:', hasBirConfig, 'isVatRegistered:', isVatRegistered, 'width:', width);
   const transactionDate = order.closedAt || order.createdAt;
 
   try {
-    const printer = new ThermalPrinter58mm(printerName, PRINTER_WIDTH);
+    const printer = new ThermalPrinter58mm(printerName, width);
     printer.clear();
 
     // ----------------------------------------------------------
@@ -392,10 +398,12 @@ export async function printReceipt(options: ReceiptOptions): Promise<PrintResult
     // ----------------------------------------------------------
     const orderItems = order.orderItems || [];
     const activeItems = orderItems.filter((item) => !item.isVoided);
+    // Max name length: width - qty(2) - space(1) - price(10) - padding(2)
+    const maxNameLen = Math.max(width - 15, 18);
 
     for (const item of activeItems) {
       const qty = item.quantity || 1;
-      const name = (item.itemName || 'Item').substring(0, 18);
+      const name = (item.itemName || 'Item').substring(0, maxNameLen);
       const price = formatCurrency(item.totalPrice);
 
       printer.leftRight(`${qty} ${name}`, price);
@@ -413,7 +421,7 @@ export async function printReceipt(options: ReceiptOptions): Promise<PrintResult
     const discounts = order.discounts || [];
     if (discounts.length > 0) {
       for (const discount of discounts) {
-        printer.leftRight(discount.discountName.substring(0, 18), `-${formatCurrency(discount.discountAmount)}`);
+        printer.leftRight(discount.discountName.substring(0, maxNameLen), `-${formatCurrency(discount.discountAmount)}`);
       }
       printer.drawLine();
     }
@@ -538,8 +546,9 @@ export async function printReceipt(options: ReceiptOptions): Promise<PrintResult
  * Test print function
  */
 export async function testPrint(printerName: string, paperWidth: '58mm' | '80mm' = '58mm'): Promise<PrintResult> {
+  const width = PRINTER_WIDTH[paperWidth] || 32;
   try {
-    const printer = new ThermalPrinter58mm(printerName, PRINTER_WIDTH);
+    const printer = new ThermalPrinter58mm(printerName, width);
     printer.clear();
 
     printer.alignCenter();
@@ -551,7 +560,7 @@ export async function testPrint(printerName: string, paperWidth: '58mm' | '80mm'
     printer.println('working correctly!');
     printer.newLine();
     printer.drawLine();
-    printer.leftRight('Width:', `${PRINTER_WIDTH} chars`);
+    printer.leftRight('Width:', `${width} chars`);
     printer.leftRight('Paper:', paperWidth);
     printer.drawLine();
     printer.newLine(3);
@@ -573,7 +582,7 @@ export async function testPrint(printerName: string, paperWidth: '58mm' | '80mm'
  */
 export async function openCashDrawer(printerName: string): Promise<PrintResult> {
   try {
-    const printer = new ThermalPrinter58mm(printerName, PRINTER_WIDTH);
+    const printer = new ThermalPrinter58mm(printerName, PRINTER_WIDTH['80mm']);
     printer.clear();
     printer.openCashDrawer();
     return await printer.execute();
@@ -582,6 +591,134 @@ export async function openCashDrawer(printerName: string): Promise<PrintResult> 
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to open cash drawer',
+    };
+  }
+}
+
+// ============================================================
+// KITCHEN ORDER TICKET (KOT)
+// ============================================================
+
+interface KitchenOrderOptions {
+  order: Order;
+  paperWidth: '58mm' | '80mm';
+  printerName: string;
+  storeName?: string;
+  branchName?: string;
+}
+
+/**
+ * Print kitchen order ticket (KOT) - checklist format for kitchen staff
+ */
+export async function printKitchenOrder(options: KitchenOrderOptions): Promise<PrintResult> {
+  const {
+    order,
+    paperWidth = '80mm',
+    printerName,
+    storeName,
+    branchName,
+  } = options;
+
+  const width = PRINTER_WIDTH[paperWidth] || 48;
+
+  try {
+    const printer = new ThermalPrinter58mm(printerName, width);
+    printer.clear();
+
+    // ----------------------------------------------------------
+    // HEADER - Large and prominent
+    // ----------------------------------------------------------
+    printer.alignCenter();
+    printer.bold(true);
+    printer.setTextSize(1, 1); // Double size
+    printer.println('** KITCHEN **');
+    printer.setTextNormal();
+    printer.bold(false);
+    printer.newLine();
+
+    // Order number - large
+    printer.bold(true);
+    printer.setTextSize(1, 1);
+    printer.println(`#${order.orderNumber || '???'}`);
+    printer.setTextNormal();
+    printer.bold(false);
+
+    printer.drawLine('=');
+
+    // ----------------------------------------------------------
+    // ORDER INFO
+    // ----------------------------------------------------------
+    printer.alignCenter();
+    printer.bold(true);
+    printer.println(formatOrderType(order.orderType));
+    printer.bold(false);
+    printer.newLine();
+
+    printer.alignLeft();
+    printer.println(`Time: ${formatTime(order.createdAt)}`);
+    printer.println(`Date: ${formatDate(order.createdAt)}`);
+
+    if (order.customerName) {
+      printer.println(`Customer: ${order.customerName}`);
+    }
+
+    printer.drawLine('=');
+
+    // ----------------------------------------------------------
+    // ITEMS CHECKLIST
+    // ----------------------------------------------------------
+    printer.alignCenter();
+    printer.bold(true);
+    printer.println('ITEMS');
+    printer.bold(false);
+    printer.drawLine();
+
+    const orderItems = order.orderItems || [];
+    const activeItems = orderItems.filter((item) => !item.isVoided);
+    const maxNameLen = Math.max(width - 8, 20); // Leave room for qty and checkbox
+
+    printer.alignLeft();
+    for (const item of activeItems) {
+      const qty = item.quantity || 1;
+      const name = (item.itemName || 'Item').substring(0, maxNameLen);
+
+      // Print checkbox style: [ ] 2x Item Name
+      printer.newLine();
+      printer.bold(true);
+      printer.println(`[ ] ${qty}x ${name}`);
+      printer.bold(false);
+    }
+
+    printer.newLine();
+    printer.drawLine('=');
+
+    // ----------------------------------------------------------
+    // FOOTER
+    // ----------------------------------------------------------
+    printer.alignCenter();
+    printer.println(`Total Items: ${activeItems.length}`);
+    printer.println(`Qty: ${activeItems.reduce((sum, item) => sum + (item.quantity || 1), 0)}`);
+
+    if (storeName) {
+      printer.newLine();
+      printer.println(storeName);
+      if (branchName) {
+        printer.println(branchName);
+      }
+    }
+
+    // ----------------------------------------------------------
+    // FINISH
+    // ----------------------------------------------------------
+    printer.newLine(3);
+    printer.cut(true);
+
+    return await printer.execute();
+  } catch (error) {
+    console.error('Kitchen order print error:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Kitchen order print failed',
     };
   }
 }

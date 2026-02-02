@@ -73,6 +73,17 @@ export const authApi = {
 
   removePin: () =>
     apiClient.delete<{ message: string }>('/auth/pin'),
+
+  verifyManagerOverride: (data: {
+    email?: string;
+    password?: string;
+    pin?: string;
+    requiredPermission: string;
+  }) =>
+    apiClient.post<{ approved: boolean; manager: { id: string; firstName: string; lastName: string } }>(
+      '/auth/manager-override',
+      data
+    ),
 };
 
 // Device API
@@ -158,8 +169,8 @@ export const ordersApi = {
   removeItem: (orderId: string, itemId: string) =>
     apiClient.delete<{ message: string }>(`/orders/${orderId}/items/${itemId}`),
 
-  voidItem: (orderId: string, itemId: string, reason: string) =>
-    apiClient.post<OrderItem>(`/orders/${orderId}/items/${itemId}/void`, { reason }),
+  voidItem: (orderId: string, itemId: string, reason: string, approvedBy?: string) =>
+    apiClient.post<OrderItem>(`/orders/${orderId}/items/${itemId}/void`, { reason, approvedBy }),
 
   applyDiscount: (orderId: string, dto: ApplyDiscountDto) =>
     apiClient.post<OrderDiscount>(`/orders/${orderId}/discounts`, dto),
@@ -173,8 +184,8 @@ export const ordersApi = {
   resume: (orderId: string) =>
     apiClient.post<Order>(`/orders/${orderId}/resume`),
 
-  void: (orderId: string, reason: string) =>
-    apiClient.post<Order>(`/orders/${orderId}/void`, { reason }),
+  void: (orderId: string, reason: string, approvedBy?: string) =>
+    apiClient.post<Order>(`/orders/${orderId}/void`, { reason, approvedBy }),
 
   getTodaySummary: () =>
     apiClient.get<TodaySummary>('/orders/summary/today'),
@@ -197,8 +208,8 @@ export const paymentsApi = {
   processSplit: (orderId: string, payments: ProcessPaymentDto[]) =>
     apiClient.post<Payment[]>(`/orders/${orderId}/payments/split`, { payments }),
 
-  refund: (orderId: string, paymentId: string, amount: number, reason?: string) =>
-    apiClient.post<unknown>(`/orders/${orderId}/payments/refund`, { paymentId, amount, reason }),
+  refund: (orderId: string, paymentId: string, amount: number, reason?: string, approvedBy?: string) =>
+    apiClient.post<unknown>(`/orders/${orderId}/payments/refund`, { paymentId, amount, reason, approvedBy }),
 };
 
 // Sales Sync API

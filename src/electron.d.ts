@@ -45,6 +45,15 @@ interface PrintResult {
   error?: string;
 }
 
+interface PrintKitchenOrderOptions {
+  order: unknown;
+  printerName: string;
+  paperWidth?: '58mm' | '80mm';
+  copies?: number;
+  storeName?: string;
+  branchName?: string;
+}
+
 interface DisplayInfo {
   id: number;
   label: string;
@@ -79,6 +88,7 @@ declare global {
           showDialog?: boolean,
           useRawPrinting?: boolean
         ) => Promise<PrintResult>;
+        printKitchenOrder: (options: PrintKitchenOrderOptions) => Promise<PrintResult>;
       };
       display: {
         getAvailableDisplays: () => Promise<DisplayInfo[]>;

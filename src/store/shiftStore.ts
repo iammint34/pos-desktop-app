@@ -85,7 +85,11 @@ export const useShiftStore = create<ShiftState>()(
             set({ movements: [] });
           }
         } catch (error) {
+          // Clear persisted shift state on fetch failure to prevent stale
+          // localStorage data from showing a shift that no longer exists
           set({
+            currentShift: null,
+            movements: [],
             error: error instanceof Error ? error.message : 'Failed to fetch current shift',
             isLoading: false,
           });
@@ -115,7 +119,13 @@ export const useShiftStore = create<ShiftState>()(
           return normalized;
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Failed to close shift';
-          set({ error: errorMessage, isLoading: false });
+          // If backend returns 400 (no open shift), clear stale local state
+          const status = (error as { response?: { status?: number } })?.response?.status;
+          if (status === 400) {
+            set({ currentShift: null, movements: [], error: errorMessage, isLoading: false });
+          } else {
+            set({ error: errorMessage, isLoading: false });
+          }
           throw error;
         }
       },

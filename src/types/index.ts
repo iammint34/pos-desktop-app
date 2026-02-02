@@ -7,6 +7,7 @@ export interface User {
   firstName: string;
   lastName: string;
   role: UserRole;
+  permissions?: string[];
 }
 
 export interface LoginResponse {
@@ -270,6 +271,8 @@ export interface PrintSettings {
   thermalPaperWidth: ThermalPaperWidth;
   desktopPrinterName: string | null;
   autoPrintAfterPayment: boolean;
+  autoPrintKitchenAfterOrder: boolean; // Print kitchen order when order is created
+  autoPrintKitchenAfterPayment: boolean; // Print kitchen order after payment
   printCopies: number;
   usePrintDialog: boolean; // Use print dialog instead of silent printing
   useRawPrinting: boolean; // Use raw ESC/POS commands (recommended for thermal)

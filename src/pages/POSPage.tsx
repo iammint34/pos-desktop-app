@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Plus, Minus, ShoppingBag, Loader2, X } from 'lucide-react';
 import { categoriesApi, ordersApi, itemsApi } from '@/api';
-import { useOrderStore, useDeviceStore, useCustomerDisplayStore, useShiftStore } from '@/store';
+import { useOrderStore, useDeviceStore, useCustomerDisplayStore, useShiftStore, usePrintStore } from '@/store';
 import type { Item, Order, OrderType } from '@/types';
 import clsx from 'clsx';
 import PaymentModal from '@/components/PaymentModal';
+import { usePrintReceipt } from '@/hooks/usePrintReceipt';
 
 const ORDER_TYPES: { value: OrderType; label: string }[] = [
   { value: 'DINE_IN', label: 'Dine In' },
@@ -20,11 +21,25 @@ export default function POSPage() {
   const { deviceConfig } = useDeviceStore();
   const { settings: displaySettings, isWindowOpen: isDisplayOpen } = useCustomerDisplayStore();
   const { refreshSummary } = useShiftStore();
+  const { autoPrintKitchenAfterOrder } = usePrintStore();
+  const { printKitchenOrder, isConfigured: isPrinterConfigured } = usePrintReceipt();
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showPayment, setShowPayment] = useState(false);
   const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
+
+  // Handle payment initiation - prints kitchen order if enabled
+  const handleInitiatePayment = async () => {
+    if (!currentOrder) return;
+
+    // Print kitchen order before opening payment modal if enabled
+    if (autoPrintKitchenAfterOrder && isPrinterConfigured) {
+      await printKitchenOrder(currentOrder);
+    }
+
+    setShowPayment(true);
+  };
 
   // Send order updates to customer display
   const sendToCustomerDisplay = useCallback(async (order: Order | null, mode?: 'idle' | 'order') => {
@@ -402,7 +417,7 @@ export default function POSPage() {
             </div>
 
             <button
-              onClick={() => setShowPayment(true)}
+              onClick={handleInitiatePayment}
               disabled={activeOrderItems.length === 0}
               className="btn-success w-full text-lg py-4"
             >

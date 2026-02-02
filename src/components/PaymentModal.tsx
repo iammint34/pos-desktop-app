@@ -42,8 +42,8 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
   const [printStatus, setPrintStatus] = useState<'idle' | 'printing' | 'success' | 'error'>('idle');
   const [printError, setPrintError] = useState<string | null>(null);
 
-  const { printReceipt, isPrinting, isConfigured } = usePrintReceipt();
-  const { autoPrintAfterPayment } = usePrintStore();
+  const { printReceipt, printKitchenOrder, isPrinting, isConfigured } = usePrintReceipt();
+  const { autoPrintAfterPayment, autoPrintKitchenAfterPayment } = usePrintStore();
 
   const orderTotal = Number(order.grandTotal);
   const tip = Number(tipAmount) || 0;
@@ -102,10 +102,12 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
 
   // Auto-print after payment success
   useEffect(() => {
-    if (paymentComplete && autoPrintAfterPayment && isConfigured && printStatus === 'idle') {
-      handlePrint();
+    if (paymentComplete && isConfigured && printStatus === 'idle') {
+      if (autoPrintAfterPayment || autoPrintKitchenAfterPayment) {
+        handlePrint();
+      }
     }
-  }, [paymentComplete, autoPrintAfterPayment, isConfigured]);
+  }, [paymentComplete, autoPrintAfterPayment, autoPrintKitchenAfterPayment, isConfigured]);
 
   const handlePrint = async () => {
     if (!isConfigured) {
@@ -117,13 +119,30 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
     setPrintStatus('printing');
     setPrintError(null);
 
-    const result = await printReceipt(order);
+    let hasError = false;
 
-    if (result.success) {
-      setPrintStatus('success');
-    } else {
+    // Print receipt if enabled
+    if (autoPrintAfterPayment) {
+      const result = await printReceipt(order);
+      if (!result.success) {
+        hasError = true;
+        setPrintError(result.error || 'Receipt print failed');
+      }
+    }
+
+    // Print kitchen order if enabled
+    if (autoPrintKitchenAfterPayment) {
+      const kitchenResult = await printKitchenOrder(order);
+      if (!kitchenResult.success && !hasError) {
+        hasError = true;
+        setPrintError(kitchenResult.error || 'Kitchen order print failed');
+      }
+    }
+
+    if (hasError) {
       setPrintStatus('error');
-      setPrintError(result.error || 'Print failed');
+    } else {
+      setPrintStatus('success');
     }
   };
 
