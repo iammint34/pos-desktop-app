@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, dialog, Menu } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getAvailablePrinters, printReceipt, testPrint, printKitchenOrder } from './printService';
@@ -58,6 +58,23 @@ const createWindow = () => {
 
 // App lifecycle
 app.whenReady().then(() => {
+  // Set application menu with Edit role to enable Ctrl+C/V/X/A in inputs
+  const menu = Menu.buildFromTemplate([
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+  ]);
+  Menu.setApplicationMenu(menu);
+
   createWindow();
 
   // Listen for display changes
@@ -208,4 +225,18 @@ ipcMain.handle('display:sendToCustomerDisplay', (_event, channel: string, data: 
     return { success: true };
   }
   return { success: false, error: 'Customer display not open' };
+});
+
+// File dialog IPC handlers
+ipcMain.handle('dialog:selectImages', async () => {
+  if (!mainWindow) return [];
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'] },
+    ],
+  });
+  if (result.canceled) return [];
+  // Convert file paths to file:// URLs for use in renderer
+  return result.filePaths.map((fp) => `file:///${fp.replace(/\\/g, '/')}`);
 });

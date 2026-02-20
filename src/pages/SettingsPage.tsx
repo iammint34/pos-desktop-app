@@ -14,7 +14,8 @@ import {
   MonitorPlay,
   Trash2,
   Plus,
-  Image
+  Image,
+  FolderOpen
 } from 'lucide-react';
 import { deviceApi, syncApi, authApi } from '@/api';
 import { useDeviceStore, useAuthStore, usePrintStore, useCustomerDisplayStore } from '@/store';
@@ -158,6 +159,12 @@ export default function SettingsPage() {
     }
   }, []);
 
+  // Push settings to customer display whenever they change
+  useEffect(() => {
+    if (!isDisplayApiAvailable || !isDisplayOpen) return;
+    window.electronAPI.display.sendToCustomerDisplay('customer-display:settings-update', displaySettings);
+  }, [displaySettings, isDisplayOpen]);
+
   // Open customer display
   const handleOpenDisplay = async () => {
     if (!isDisplayApiAvailable) return;
@@ -192,11 +199,20 @@ export default function SettingsPage() {
     }
   };
 
-  // Add advertisement image
+  // Add advertisement image from URL
   const handleAddAdImage = () => {
     if (newAdImageUrl.trim()) {
       addAdImage(newAdImageUrl.trim());
       setNewAdImageUrl('');
+    }
+  };
+
+  // Browse for local advertisement images
+  const handleBrowseAdImages = async () => {
+    if (!window.electronAPI?.dialog) return;
+    const fileUrls = await window.electronAPI.dialog.selectImages();
+    for (const url of fileUrls) {
+      addAdImage(url);
     }
   };
 
@@ -728,7 +744,6 @@ export default function SettingsPage() {
       </div>
 
       {/* Customer Display Settings */}
-      <PermissionGate permission={POS_PERMISSIONS.MANAGE_DEVICE}>
       <div className="card p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
           <MonitorPlay className="w-5 h-5 text-gray-400" />
@@ -893,18 +908,26 @@ export default function SettingsPage() {
                 <div className="space-y-3">
                   {/* Add image input */}
                   <div className="flex gap-2">
+                    <button
+                      onClick={handleBrowseAdImages}
+                      className="btn-primary flex items-center gap-2"
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      Browse Files
+                    </button>
                     <input
                       type="text"
                       value={newAdImageUrl}
                       onChange={(e) => setNewAdImageUrl(e.target.value)}
-                      placeholder="Enter image URL..."
+                      placeholder="Or enter image URL..."
                       className="input-pos flex-1"
                       onKeyDown={(e) => e.key === 'Enter' && handleAddAdImage()}
                     />
                     <button
                       onClick={handleAddAdImage}
                       disabled={!newAdImageUrl.trim()}
-                      className="btn-primary px-3"
+                      className="btn-secondary px-3"
+                      title="Add URL"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -923,7 +946,9 @@ export default function SettingsPage() {
                               (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect fill="%23ddd" width="48" height="48"/><text x="50%" y="50%" text-anchor="middle" dy=".3em" fill="%23999" font-size="8">Error</text></svg>';
                             }}
                           />
-                          <span className="flex-1 text-sm text-gray-600 truncate">{url}</span>
+                          <span className="flex-1 text-sm text-gray-600 truncate">
+                            {url.startsWith('file:///') ? url.split('/').pop() : url}
+                          </span>
                           <button
                             onClick={() => removeAdImage(index)}
                             className="p-1 text-red-500 hover:bg-red-50 rounded"
@@ -975,7 +1000,6 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
-      </PermissionGate>
 
       {/* User Settings */}
       <div className="card p-6">

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, screen, ipcMain } from "electron";
+import { app, BrowserWindow, Menu, screen, ipcMain, dialog } from "electron";
 import * as path from "path";
 import path__default from "path";
 import { fileURLToPath } from "url";
@@ -11297,6 +11297,21 @@ const createWindow = () => {
   });
 };
 app.whenReady().then(() => {
+  const menu = Menu.buildFromTemplate([
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "separator" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "selectAll" }
+      ]
+    }
+  ]);
+  Menu.setApplicationMenu(menu);
   createWindow();
   screen.on("display-added", () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -11414,4 +11429,15 @@ ipcMain.handle("display:sendToCustomerDisplay", (_event, channel, data) => {
     return { success: true };
   }
   return { success: false, error: "Customer display not open" };
+});
+ipcMain.handle("dialog:selectImages", async () => {
+  if (!mainWindow) return [];
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openFile", "multiSelections"],
+    filters: [
+      { name: "Images", extensions: ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"] }
+    ]
+  });
+  if (result.canceled) return [];
+  return result.filePaths.map((fp) => `file:///${fp.replace(/\\/g, "/")}`);
 });

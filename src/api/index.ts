@@ -99,6 +99,9 @@ export const deviceApi = {
 
   unregister: () =>
     apiClient.delete<{ message: string }>('/device/unregister'),
+
+  verifyPortal: () =>
+    apiClient.post<{ registered: boolean; offline?: boolean; reason?: string }>('/device/verify-portal'),
 };
 
 // Sync API

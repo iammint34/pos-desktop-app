@@ -76,7 +76,7 @@ function AppContent() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const clearDevice = useDeviceStore((s) => s.clear);
 
-  // Verify device registration with backend on startup
+  // Verify device registration with backend and Portal on startup
   useEffect(() => {
     if (!hasHydrated) return;
 
@@ -84,28 +84,43 @@ function AppContent() {
       console.log('[Device Verify] Starting verification, local isRegistered:', isRegistered);
 
       try {
-        // Always check with backend for registration status
-        console.log('[Device Verify] Checking with backend...');
+        // First check local backend for registration status
+        console.log('[Device Verify] Checking with local backend...');
         const status = await deviceApi.getStatus();
-        console.log('[Device Verify] Backend response:', status);
+        console.log('[Device Verify] Local backend response:', status);
 
         if (status.isRegistered) {
-          // Backend says registered
           if (!isRegistered) {
             // Local state is out of sync, restore from backend
             console.log('[Device Verify] Restoring device config from backend...');
             try {
               const config = await deviceApi.getConfig();
-              console.log('[Device Verify] Got config from backend:', config);
               useDeviceStore.getState().setDeviceConfig(config);
             } catch (configError) {
               console.error('[Device Verify] Failed to get config:', configError);
             }
-          } else {
-            console.log('[Device Verify] Device verified, proceeding to app');
+          }
+
+          // Now verify with Portal via heartbeat
+          console.log('[Device Verify] Verifying with Portal...');
+          try {
+            const portalResult = await deviceApi.verifyPortal();
+            console.log('[Device Verify] Portal result:', portalResult);
+
+            if (!portalResult.registered) {
+              console.log('[Device Verify] Portal says not registered, reason:', portalResult.reason);
+              clearDevice();
+              useAuthStore.getState().logout();
+            } else if (portalResult.offline) {
+              console.log('[Device Verify] Portal unreachable, keeping local state');
+            } else {
+              console.log('[Device Verify] Portal verified, device is registered');
+            }
+          } catch (portalError) {
+            console.warn('[Device Verify] Portal verify failed, keeping local state:', portalError);
           }
         } else {
-          // Backend says not registered
+          // Local backend says not registered
           if (isRegistered) {
             console.log('[Device Verify] Backend says not registered, clearing local state');
             clearDevice();
@@ -125,8 +140,8 @@ function AppContent() {
             useAuthStore.getState().logout();
           }
         } else {
-          // Network error - keep current state
-          console.warn('[Device Verify] Could not verify, keeping local state (backend may be down)');
+          // Network error - keep current state (local backend may be starting)
+          console.warn('[Device Verify] Could not verify, keeping local state');
         }
       } finally {
         setVerifyingDevice(false);

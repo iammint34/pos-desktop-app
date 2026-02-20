@@ -90,6 +90,9 @@ declare global {
         ) => Promise<PrintResult>;
         printKitchenOrder: (options: PrintKitchenOrderOptions) => Promise<PrintResult>;
       };
+      dialog: {
+        selectImages: () => Promise<string[]>;
+      };
       display: {
         getAvailableDisplays: () => Promise<DisplayInfo[]>;
         openCustomerDisplay: (displayId: number) => Promise<DisplayResult>;

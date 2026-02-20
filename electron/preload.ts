@@ -91,6 +91,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('print:printKitchenOrder', options),
   },
 
+  // Dialog APIs
+  dialog: {
+    selectImages: (): Promise<string[]> =>
+      ipcRenderer.invoke('dialog:selectImages'),
+  },
+
   // Customer Display APIs
   display: {
     getAvailableDisplays: (): Promise<DisplayInfo[]> =>
@@ -164,6 +170,9 @@ declare global {
           storeName?: string;
           branchName?: string;
         }) => Promise<PrintResult>;
+      };
+      dialog: {
+        selectImages: () => Promise<string[]>;
       };
       display: {
         getAvailableDisplays: () => Promise<DisplayInfo[]>;
