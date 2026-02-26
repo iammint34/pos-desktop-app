@@ -49,6 +49,10 @@ import type {
   ShiftReport,
   ZReadingReport,
   PaginatedResponse,
+  RewardsStatus,
+  RewardsTransactionRequest,
+  RewardsTransactionResult,
+  RewardsRedemptionResult,
 } from '@/types';
 
 // Auth API
@@ -351,4 +355,16 @@ export const reportsApi = {
 
   exportZReadings: (params?: ExportQuery) =>
     apiClient.get<Blob>('/reports/z-readings/export', { ...params, format: 'csv' }, { responseType: 'blob' }),
+};
+
+// Rewards API
+export const rewardsApi = {
+  getStatus: () =>
+    apiClient.get<RewardsStatus>('/rewards/status'),
+
+  createTransaction: (dto: RewardsTransactionRequest) =>
+    apiClient.post<RewardsTransactionResult>('/rewards/transaction', dto),
+
+  verifyRedemption: (redemptionId: string) =>
+    apiClient.post<RewardsRedemptionResult>('/rewards/redemptions/verify', { redemptionId }),
 };

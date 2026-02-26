@@ -109,9 +109,9 @@ export default function VoidItemModal({ orderId, item, onClose, onSuccess }: Voi
 
             {/* Manager Approval Notice */}
             {!userHasPermission && !approvedBy && (
-              <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
-                <p className="text-blue-800 text-sm font-medium">Manager Approval Required</p>
-                <p className="text-blue-700 text-sm mt-1">
+              <div className="bg-primary-50 border border-primary-200 p-3 rounded-lg">
+                <p className="text-primary-800 text-sm font-medium">Manager Approval Required</p>
+                <p className="text-primary-700 text-sm mt-1">
                   This action requires manager authorization.
                 </p>
               </div>

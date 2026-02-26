@@ -42,6 +42,7 @@ export interface PrintReceiptOptions {
   showDialog?: boolean; // Use print dialog instead of silent print (for problematic drivers)
   useRawPrinting?: boolean; // Use raw ESC/POS commands (recommended for thermal printers)
   birConfig?: BirConfig;
+  rewardsQrImage?: string;
 }
 
 export interface PrintResult {
@@ -81,6 +82,7 @@ export async function printReceipt(
     storeAddress,
     cashierName,
     birConfig,
+    rewardsQrImage,
   } = options;
 
   if (printerType === 'none' || !printerName) {
@@ -100,6 +102,7 @@ export async function printReceipt(
         storeAddress,
         cashierName,
         birConfig,
+        rewardsQrImage,
       });
     } else if (printerType === 'thermal') {
       return await printThermal(mainWindow, {
@@ -113,6 +116,7 @@ export async function printReceipt(
         cashierName,
         showDialog: options.showDialog,
         birConfig,
+        rewardsQrImage,
       });
     } else {
       return await printDesktop(mainWindow, {
@@ -125,6 +129,7 @@ export async function printReceipt(
         cashierName,
         showDialog: options.showDialog,
         birConfig,
+        rewardsQrImage,
       });
     }
   } catch (error) {
@@ -150,8 +155,9 @@ async function printThermalRaw(options: {
   storeAddress?: string;
   cashierName?: string;
   birConfig?: BirConfig;
+  rewardsQrImage?: string;
 }): Promise<PrintResult> {
-  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, birConfig } = options;
+  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, birConfig, rewardsQrImage } = options;
 
   console.log(`[DEBUG printService] printThermalRaw called`);
   console.log(`[DEBUG printService] birConfig:`, JSON.stringify(birConfig, null, 2));
@@ -170,6 +176,7 @@ async function printThermalRaw(options: {
         storeAddress,
         cashierName,
         birConfig,
+        rewardsQrImage,
       });
 
       if (!result.success) {
@@ -204,9 +211,10 @@ async function printThermal(
     cashierName?: string;
     showDialog?: boolean;
     birConfig?: BirConfig;
+    rewardsQrImage?: string;
   }
 ): Promise<PrintResult> {
-  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig } = options;
+  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig, rewardsQrImage } = options;
 
   // Verify printer exists and check its status
   const printers = await mainWindow.webContents.getPrintersAsync();
@@ -234,6 +242,7 @@ async function printThermal(
     cashierName,
     isThermal: true,
     birConfig,
+    rewardsQrImage,
   });
 
   // Create window for printing
@@ -336,9 +345,10 @@ async function printDesktop(
     cashierName?: string;
     showDialog?: boolean;
     birConfig?: BirConfig;
+    rewardsQrImage?: string;
   }
 ): Promise<PrintResult> {
-  const { order, printerName, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig } = options;
+  const { order, printerName, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig, rewardsQrImage } = options;
 
   // Verify printer exists and check its status
   const printers = await mainWindow.webContents.getPrintersAsync();
@@ -365,6 +375,7 @@ async function printDesktop(
     cashierName,
     isThermal: false,
     birConfig,
+    rewardsQrImage,
   });
 
   // Create window for printing

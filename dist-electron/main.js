@@ -48,7 +48,8 @@ function generateReceiptHtml(options) {
     storeAddress,
     cashierName,
     isThermal,
-    birConfig
+    birConfig,
+    rewardsQrImage
   } = options;
   const widthPx = paperWidth === "58mm" ? 200 : paperWidth === "80mm" ? 420 : 400;
   const fontSize = isThermal ? "12px" : "14px";
@@ -272,6 +273,23 @@ function generateReceiptHtml(options) {
         font-size: ${isThermal ? "10px" : "12px"};
         color: #666;
       }
+      .rewards-qr {
+        text-align: center;
+        padding: ${isThermal ? "6px 0" : "12px 0"};
+        border-top: 1px dashed #000;
+        margin-bottom: ${isThermal ? "4px" : "12px"};
+      }
+      .rewards-qr img {
+        width: ${isThermal ? "150px" : "200px"};
+        height: ${isThermal ? "150px" : "200px"};
+        display: block;
+        margin: 4px auto;
+      }
+      .rewards-qr .rewards-label {
+        font-size: ${isThermal ? "10px" : "12px"};
+        color: #333;
+        margin-top: 4px;
+      }
       @page {
         size: ${paperWidth === "58mm" ? "58mm" : paperWidth === "80mm" ? "80mm" : "auto"} auto;
         margin: 0;
@@ -459,6 +477,12 @@ function generateReceiptHtml(options) {
       ` : ""}
     </div>
   `;
+  const rewardsQrHtml = rewardsQrImage ? `
+    <div class="rewards-qr">
+      <img src="${rewardsQrImage}" alt="Rewards QR Code" />
+      <div class="rewards-label">Scan for rewards points</div>
+    </div>
+  ` : "";
   const footerHtml = `
     <div class="footer">
       ${hasBirConfig && (birConfig.ptuNo || birConfig.accreditationNo) ? `
@@ -491,6 +515,7 @@ function generateReceiptHtml(options) {
       ${totalsHtml}
       ${vatBreakdownHtml}
       ${paymentHtml}
+      ${rewardsQrHtml}
       ${footerHtml}
     </body>
     </html>
@@ -10501,6 +10526,12 @@ class ThermalPrinter58mm {
     }
     return this;
   }
+  async printImage(base64DataUrl) {
+    const base64 = base64DataUrl.replace(/^data:image\/\w+;base64,/, "");
+    const buffer = Buffer.from(base64, "base64");
+    await this.printer.printImageBuffer(buffer);
+    return this;
+  }
   openCashDrawer() {
     this.printer.openCashDrawer();
     return this;
@@ -10536,7 +10567,8 @@ async function printReceipt$1(options) {
     branchName,
     storeAddress,
     cashierName,
-    birConfig
+    birConfig,
+    rewardsQrImage
   } = options;
   console.log("[DEBUG thermalPrinter] printReceipt called with birConfig:", JSON.stringify(birConfig, null, 2));
   const hasBirConfig = !!birConfig;
@@ -10710,6 +10742,18 @@ async function printReceipt$1(options) {
     printer2.println("system-generated and");
     printer2.println("does not require");
     printer2.println("signature.");
+    if (rewardsQrImage) {
+      printer2.drawLine();
+      printer2.newLine();
+      printer2.alignCenter();
+      try {
+        await printer2.printImage(rewardsQrImage);
+      } catch (imgErr) {
+        console.warn("Failed to print rewards QR image:", imgErr);
+      }
+      printer2.newLine();
+      printer2.println("Scan for rewards points");
+    }
     printer2.drawLine();
     printer2.newLine();
     printer2.bold(true);
@@ -10861,7 +10905,8 @@ async function printReceipt(mainWindow2, options) {
     branchName,
     storeAddress,
     cashierName,
-    birConfig
+    birConfig,
+    rewardsQrImage
   } = options;
   if (printerType2 === "none" || !printerName) {
     return { success: false, error: "No printer configured" };
@@ -10877,7 +10922,8 @@ async function printReceipt(mainWindow2, options) {
         branchName,
         storeAddress,
         cashierName,
-        birConfig
+        birConfig,
+        rewardsQrImage
       });
     } else if (printerType2 === "thermal") {
       return await printThermal(mainWindow2, {
@@ -10890,7 +10936,8 @@ async function printReceipt(mainWindow2, options) {
         storeAddress,
         cashierName,
         showDialog: options.showDialog,
-        birConfig
+        birConfig,
+        rewardsQrImage
       });
     } else {
       return await printDesktop(mainWindow2, {
@@ -10902,7 +10949,8 @@ async function printReceipt(mainWindow2, options) {
         storeAddress,
         cashierName,
         showDialog: options.showDialog,
-        birConfig
+        birConfig,
+        rewardsQrImage
       });
     }
   } catch (error) {
@@ -10914,7 +10962,7 @@ async function printReceipt(mainWindow2, options) {
   }
 }
 async function printThermalRaw(options) {
-  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, birConfig } = options;
+  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, birConfig, rewardsQrImage } = options;
   console.log(`[DEBUG printService] printThermalRaw called`);
   console.log(`[DEBUG printService] birConfig:`, JSON.stringify(birConfig, null, 2));
   console.log(`Printing ESC/POS receipt to: ${printerName}`);
@@ -10929,7 +10977,8 @@ async function printThermalRaw(options) {
         branchName,
         storeAddress,
         cashierName,
-        birConfig
+        birConfig,
+        rewardsQrImage
       });
       if (!result.success) {
         return result;
@@ -10946,7 +10995,7 @@ async function printThermalRaw(options) {
   }
 }
 async function printThermal(mainWindow2, options) {
-  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig } = options;
+  const { order, printerName, paperWidth, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig, rewardsQrImage } = options;
   const printers = await mainWindow2.webContents.getPrintersAsync();
   const targetPrinter = printers.find((p) => p.name === printerName);
   if (!targetPrinter) {
@@ -10965,7 +11014,8 @@ async function printThermal(mainWindow2, options) {
     storeAddress,
     cashierName,
     isThermal: true,
-    birConfig
+    birConfig,
+    rewardsQrImage
   });
   const printWindow = new BrowserWindow({
     show: false,
@@ -11036,7 +11086,7 @@ async function printThermal(mainWindow2, options) {
   }
 }
 async function printDesktop(mainWindow2, options) {
-  const { order, printerName, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig } = options;
+  const { order, printerName, copies, storeName, branchName, storeAddress, cashierName, showDialog, birConfig, rewardsQrImage } = options;
   const printers = await mainWindow2.webContents.getPrintersAsync();
   const targetPrinter = printers.find((p) => p.name === printerName);
   if (!targetPrinter) {
@@ -11055,7 +11105,8 @@ async function printDesktop(mainWindow2, options) {
     storeAddress,
     cashierName,
     isThermal: false,
-    birConfig
+    birConfig,
+    rewardsQrImage
   });
   const printWindow = new BrowserWindow({
     show: false,
@@ -11269,12 +11320,7 @@ const createWindow = () => {
       nodeIntegration: false,
       contextIsolation: true
     },
-    titleBarStyle: "hidden",
-    titleBarOverlay: {
-      color: "#1e40af",
-      symbolColor: "#ffffff",
-      height: 40
-    },
+    fullscreen: true,
     autoHideMenuBar: true
   });
   if (process.env.VITE_DEV_SERVER_URL) {

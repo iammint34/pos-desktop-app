@@ -62,6 +62,7 @@ export interface Item {
   sku?: string;
   name: string;
   description?: string;
+  imageUrl?: string;
   price: number;
   category?: {
     id: string;
@@ -730,4 +731,41 @@ export interface PaginatedResponse<T> {
     limit: number;
     totalPages: number;
   };
+}
+
+// Rewards types
+export interface RewardsStatus {
+  enabled: boolean;
+}
+
+export interface RewardsTransactionRequest {
+  orderId: string;
+  orderNumber: string;
+  amount: number;
+  cashierName?: string;
+  items: {
+    name: string;
+    quantity: number;
+    amount: number;
+  }[];
+}
+
+export interface RewardsTransactionResult {
+  success: boolean;
+  qrImage?: string;
+  qrExpiresAt?: string;
+  pointsEarned?: number;
+  error?: string;
+}
+
+export interface RewardsRedemptionResult {
+  success: boolean;
+  redemptionId?: string;
+  rewardName?: string;
+  rewardType?: string;
+  customerFirstName?: string;
+  customerLastName?: string;
+  pointsSpent?: number;
+  status?: string;
+  error?: string;
 }

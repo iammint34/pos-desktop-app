@@ -20,12 +20,7 @@ const createWindow = () => {
       nodeIntegration: false,
       contextIsolation: true,
     },
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#1e40af',
-      symbolColor: '#ffffff',
-      height: 40,
-    },
+    fullscreen: true,
     autoHideMenuBar: true,
   });
 

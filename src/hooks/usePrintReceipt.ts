@@ -5,7 +5,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { Order, PrintResult, BirConfig } from '@/types';
 
 interface UsePrintReceiptReturn {
-  printReceipt: (order: Order) => Promise<PrintResult>;
+  printReceipt: (order: Order, rewardsQrImage?: string) => Promise<PrintResult>;
   printKitchenOrder: (order: Order) => Promise<PrintResult>;
   isPrinting: boolean;
   isConfigured: boolean;
@@ -33,7 +33,7 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
       (printerType === 'desktop' && !!desktopPrinterName));
 
   const printReceipt = useCallback(
-    async (order: Order): Promise<PrintResult> => {
+    async (order: Order, rewardsQrImage?: string): Promise<PrintResult> => {
       if (!isConfigured) {
         return { success: false, error: 'No printer configured' };
       }
@@ -84,6 +84,7 @@ export function usePrintReceipt(): UsePrintReceiptReturn {
           showDialog: usePrintDialog,
           useRawPrinting: printerType === 'thermal' ? useRawPrinting : false,
           birConfig,
+          rewardsQrImage,
         });
 
         return result;

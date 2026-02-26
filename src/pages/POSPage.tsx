@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Plus, Minus, ShoppingBag, Loader2, X } from 'lucide-react';
-import { categoriesApi, ordersApi, itemsApi } from '@/api';
+import { Search, Plus, Minus, ShoppingBag, Loader2, X, Gift } from 'lucide-react';
+import { categoriesApi, ordersApi, itemsApi, rewardsApi } from '@/api';
 import { useOrderStore, useDeviceStore, useCustomerDisplayStore, useShiftStore, usePrintStore } from '@/store';
 import type { Item, Order, OrderType } from '@/types';
 import clsx from 'clsx';
 import PaymentModal from '@/components/PaymentModal';
+import RedemptionVerifyModal from '@/components/RedemptionVerifyModal';
 import { usePrintReceipt } from '@/hooks/usePrintReceipt';
 
 const ORDER_TYPES: { value: OrderType; label: string }[] = [
@@ -27,7 +28,16 @@ export default function POSPage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showPayment, setShowPayment] = useState(false);
+  const [showRedemption, setShowRedemption] = useState(false);
   const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
+
+  // Query rewards status (cached for 5 minutes)
+  const { data: rewardsStatus } = useQuery({
+    queryKey: ['rewards-status'],
+    queryFn: () => rewardsApi.getStatus(),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
 
   // Handle payment initiation - prints kitchen order if enabled
   const handleInitiatePayment = async () => {
@@ -287,13 +297,27 @@ export default function POSPage() {
                 key={item.id}
                 onClick={() => handleItemClick(item)}
                 disabled={addItemMutation.isPending}
-                className="card p-4 text-left hover:shadow-md hover:border-primary-300 transition-all active:scale-95"
+                className="card overflow-hidden text-left hover:shadow-md hover:border-primary-300 transition-all active:scale-95"
               >
-                <p className="font-medium text-gray-900 line-clamp-2">{item.name}</p>
-                {item.sku && <p className="text-xs text-gray-400 mt-1">{item.sku}</p>}
-                <p className="text-primary-600 font-semibold mt-2">
-                  ₱{Number(item.price).toFixed(2)}
-                </p>
+                {item.imageUrl ? (
+                  <div className="w-full h-24 bg-gray-100">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-full h-24 bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center">
+                    <ShoppingBag className="w-8 h-8 text-primary-300" />
+                  </div>
+                )}
+                <div className="p-3">
+                  <p className="font-medium text-gray-900 line-clamp-2 text-sm">{item.name}</p>
+                  <p className="text-primary-600 font-semibold mt-1">
+                    ₱{Number(item.price).toFixed(2)}
+                  </p>
+                </div>
               </button>
             ))}
           </div>
@@ -416,6 +440,16 @@ export default function POSPage() {
               </div>
             </div>
 
+            {rewardsStatus?.enabled && (
+              <button
+                onClick={() => setShowRedemption(true)}
+                className="btn-secondary w-full flex items-center justify-center gap-2"
+              >
+                <Gift className="w-4 h-4" />
+                Redeem Reward
+              </button>
+            )}
+
             <button
               onClick={handleInitiatePayment}
               disabled={activeOrderItems.length === 0}
@@ -449,6 +483,11 @@ export default function POSPage() {
             refreshSummary(); // Update shift summary after sale
           }}
         />
+      )}
+
+      {/* Redemption Verification Modal */}
+      {showRedemption && (
+        <RedemptionVerifyModal onClose={() => setShowRedemption(false)} />
       )}
     </div>
   );

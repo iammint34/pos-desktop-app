@@ -78,6 +78,7 @@ interface ReceiptOptions {
   cashierName?: string;
   isThermal: boolean;
   birConfig?: BirConfig;
+  rewardsQrImage?: string;
 }
 
 function formatCurrency(amount: number): string {
@@ -121,6 +122,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
     cashierName,
     isThermal,
     birConfig,
+    rewardsQrImage,
   } = options;
 
   const widthPx = paperWidth === '58mm' ? 200 : paperWidth === '80mm' ? 420 : 400;
@@ -347,6 +349,23 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
         font-size: ${isThermal ? '10px' : '12px'};
         color: #666;
       }
+      .rewards-qr {
+        text-align: center;
+        padding: ${isThermal ? '6px 0' : '12px 0'};
+        border-top: 1px dashed #000;
+        margin-bottom: ${isThermal ? '4px' : '12px'};
+      }
+      .rewards-qr img {
+        width: ${isThermal ? '150px' : '200px'};
+        height: ${isThermal ? '150px' : '200px'};
+        display: block;
+        margin: 4px auto;
+      }
+      .rewards-qr .rewards-label {
+        font-size: ${isThermal ? '10px' : '12px'};
+        color: #333;
+        margin-top: 4px;
+      }
       @page {
         size: ${paperWidth === '58mm' ? '58mm' : paperWidth === '80mm' ? '80mm' : 'auto'} auto;
         margin: 0;
@@ -567,6 +586,14 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
     </div>
   `;
 
+  // Rewards QR Code (if available)
+  const rewardsQrHtml = rewardsQrImage ? `
+    <div class="rewards-qr">
+      <img src="${rewardsQrImage}" alt="Rewards QR Code" />
+      <div class="rewards-label">Scan for rewards points</div>
+    </div>
+  ` : '';
+
   // BIR-compliant footer
   const footerHtml = `
     <div class="footer">
@@ -601,6 +628,7 @@ export function generateReceiptHtml(options: ReceiptOptions): string {
       ${totalsHtml}
       ${vatBreakdownHtml}
       ${paymentHtml}
+      ${rewardsQrHtml}
       ${footerHtml}
     </body>
     </html>

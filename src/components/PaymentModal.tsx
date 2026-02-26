@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
   X,
@@ -7,12 +7,15 @@ import {
   Smartphone,
   CheckCircle,
   Loader2,
-  Printer
+  Printer,
+  Gift,
+  Clock,
 } from 'lucide-react';
-import { paymentsApi } from '@/api';
-import type { Order, PaymentMethod, CashPaymentResult } from '@/types';
+import { paymentsApi, rewardsApi } from '@/api';
+import type { Order, PaymentMethod, CashPaymentResult, RewardsTransactionResult } from '@/types';
 import { usePrintReceipt } from '@/hooks/usePrintReceipt';
 import { usePrintStore } from '@/store/printStore';
+import { useAuthStore } from '@/store/authStore';
 import clsx from 'clsx';
 
 interface PaymentModalProps {
@@ -44,6 +47,14 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
 
   const { printReceipt, printKitchenOrder, isPrinting, isConfigured } = usePrintReceipt();
   const { autoPrintAfterPayment, autoPrintKitchenAfterPayment } = usePrintStore();
+  const { user } = useAuthStore();
+
+  // Rewards state
+  const [rewardsResult, setRewardsResult] = useState<RewardsTransactionResult | null>(null);
+  const [rewardsLoading, setRewardsLoading] = useState(false);
+  const [rewardsResolved, setRewardsResolved] = useState(false);
+  const [qrTimeRemaining, setQrTimeRemaining] = useState<number | null>(null);
+  const qrTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const orderTotal = Number(order.grandTotal);
   const tip = Number(tipAmount) || 0;
@@ -100,14 +111,79 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
   const isLoading = cashPaymentMutation.isPending || cardPaymentMutation.isPending;
   const error = cashPaymentMutation.error || cardPaymentMutation.error;
 
-  // Auto-print after payment success
+  // Auto-print after payment success (waits for rewards QR to be resolved first)
   useEffect(() => {
-    if (paymentComplete && isConfigured && printStatus === 'idle') {
+    if (paymentComplete && rewardsResolved && isConfigured && printStatus === 'idle') {
       if (autoPrintAfterPayment || autoPrintKitchenAfterPayment) {
         handlePrint();
       }
     }
-  }, [paymentComplete, autoPrintAfterPayment, autoPrintKitchenAfterPayment, isConfigured]);
+  }, [paymentComplete, rewardsResolved, autoPrintAfterPayment, autoPrintKitchenAfterPayment, isConfigured]);
+
+  // Fetch rewards QR after payment success
+  useEffect(() => {
+    if (!paymentComplete) return;
+
+    let cancelled = false;
+    const fetchRewards = async () => {
+      try {
+        const status = await rewardsApi.getStatus();
+        if (!status.enabled || cancelled) return;
+
+        setRewardsLoading(true);
+        const activeItems = order.orderItems.filter(oi => !oi.isVoided);
+        const cashierName = user ? `${user.firstName} ${user.lastName}` : undefined;
+
+        const result = await rewardsApi.createTransaction({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          amount: Number(order.grandTotal),
+          cashierName,
+          items: activeItems.map(oi => ({
+            name: oi.itemName,
+            quantity: oi.quantity,
+            amount: Number(oi.unitPrice),
+          })),
+        });
+
+        if (!cancelled) {
+          setRewardsResult(result);
+        }
+      } catch {
+        // Non-blocking — rewards failure should not affect payment flow
+      } finally {
+        if (!cancelled) {
+          setRewardsLoading(false);
+          setRewardsResolved(true);
+        }
+      }
+    };
+
+    fetchRewards();
+    return () => { cancelled = true; };
+  }, [paymentComplete]);
+
+  // QR countdown timer
+  useEffect(() => {
+    if (!rewardsResult?.qrExpiresAt) return;
+
+    const updateTimer = () => {
+      const remaining = Math.max(
+        0,
+        Math.floor((new Date(rewardsResult.qrExpiresAt!).getTime() - Date.now()) / 1000),
+      );
+      setQrTimeRemaining(remaining);
+      if (remaining <= 0 && qrTimerRef.current) {
+        clearInterval(qrTimerRef.current);
+      }
+    };
+
+    updateTimer();
+    qrTimerRef.current = setInterval(updateTimer, 1000);
+    return () => {
+      if (qrTimerRef.current) clearInterval(qrTimerRef.current);
+    };
+  }, [rewardsResult?.qrExpiresAt]);
 
   const handlePrint = async () => {
     if (!isConfigured) {
@@ -123,7 +199,7 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
 
     // Print receipt if enabled
     if (autoPrintAfterPayment) {
-      const result = await printReceipt(order);
+      const result = await printReceipt(order, rewardsResult?.qrImage);
       if (!result.success) {
         hasError = true;
         setPrintError(result.error || 'Receipt print failed');
@@ -165,9 +241,52 @@ export default function PaymentModal({ order, onClose, onComplete }: PaymentModa
             </div>
           )}
 
+          {/* Rewards QR Code */}
+          {rewardsLoading && (
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 mb-4 flex items-center justify-center gap-2 text-purple-700">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Generating rewards QR...</span>
+            </div>
+          )}
+          {rewardsResult?.success && rewardsResult.qrImage && (
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-4 mb-4">
+              <div className="flex items-center justify-center gap-2 text-purple-700 mb-3">
+                <Gift className="w-4 h-4" />
+                <span className="font-medium text-sm">Chix Inasal Rewards</span>
+              </div>
+              <div className="flex justify-center mb-3">
+                <img
+                  src={rewardsResult.qrImage}
+                  alt="Rewards QR Code"
+                  className="w-40 h-40 rounded-lg"
+                />
+              </div>
+              <p className="text-center text-purple-600 text-xs">
+                Scan to collect your rewards points
+              </p>
+              {qrTimeRemaining !== null && (
+                <div className="flex items-center justify-center gap-1 mt-2 text-xs text-purple-500">
+                  <Clock className="w-3 h-3" />
+                  {qrTimeRemaining > 0 ? (
+                    <span>
+                      Expires in {Math.floor(qrTimeRemaining / 60)}:{String(qrTimeRemaining % 60).padStart(2, '0')}
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">(expired)</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {rewardsResult && !rewardsResult.success && rewardsResult.error && (
+            <p className="text-gray-400 text-xs text-center mb-4">
+              Rewards: {rewardsResult.error}
+            </p>
+          )}
+
           {/* Print Status */}
           {printStatus === 'printing' && (
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4 flex items-center justify-center gap-2 text-blue-700">
+            <div className="bg-primary-50 border border-primary-200 rounded-xl p-3 mb-4 flex items-center justify-center gap-2 text-primary-700">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Printing receipt...</span>
             </div>

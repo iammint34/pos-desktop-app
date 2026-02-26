@@ -38,6 +38,7 @@ interface PrintReceiptOptions {
     grandTotalAccum: number;
     zCounterNo: number;
   };
+  rewardsQrImage?: string;
 }
 
 interface PrintResult {

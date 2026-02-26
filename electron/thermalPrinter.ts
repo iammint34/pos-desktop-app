@@ -100,6 +100,7 @@ interface ReceiptOptions {
   storeAddress?: string;
   cashierName?: string;
   birConfig?: BirConfig;
+  rewardsQrImage?: string;
 }
 
 interface PrintResult {
@@ -234,6 +235,14 @@ class ThermalPrinter58mm {
     return this;
   }
 
+  async printImage(base64DataUrl: string) {
+    // Strip data URL prefix if present
+    const base64 = base64DataUrl.replace(/^data:image\/\w+;base64,/, '');
+    const buffer = Buffer.from(base64, 'base64');
+    await this.printer.printImageBuffer(buffer);
+    return this;
+  }
+
   openCashDrawer() {
     this.printer.openCashDrawer();
     return this;
@@ -281,6 +290,7 @@ export async function printReceipt(options: ReceiptOptions): Promise<PrintResult
     storeAddress,
     cashierName,
     birConfig,
+    rewardsQrImage,
   } = options;
 
   console.log('[DEBUG thermalPrinter] printReceipt called with birConfig:', JSON.stringify(birConfig, null, 2));
@@ -517,6 +527,22 @@ export async function printReceipt(options: ReceiptOptions): Promise<PrintResult
     printer.println('system-generated and');
     printer.println('does not require');
     printer.println('signature.');
+
+    // ----------------------------------------------------------
+    // REWARDS QR CODE (if available)
+    // ----------------------------------------------------------
+    if (rewardsQrImage) {
+      printer.drawLine();
+      printer.newLine();
+      printer.alignCenter();
+      try {
+        await printer.printImage(rewardsQrImage);
+      } catch (imgErr) {
+        console.warn('Failed to print rewards QR image:', imgErr);
+      }
+      printer.newLine();
+      printer.println('Scan for rewards points');
+    }
 
     printer.drawLine();
     printer.newLine();
